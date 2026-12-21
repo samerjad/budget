@@ -101,6 +101,11 @@
   <button class="btn" id="btnBal" onclick="saveBalances()">Update balances</button>
   <button class="btn sec2" onclick="openAcc(null)">Add account</button>
 
+  <div class="sec">Net worth</div>
+  <div class="card" onclick="go('assets')" style="cursor:pointer">
+    <div class="row"><div class="l"><div class="t">Net worth</div><div class="d" id="nwSub"></div></div><div class="v"><span class="blue" id="nwToday" style="font-weight:600"></span> <span class="mini">›</span></div></div>
+  </div>
+
   <div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>This cycle at a glance</span><span><button class="link" id="cycModeBtn" onclick="toggleCycleMode()" style="font-size:13px;margin-right:14px">Full picture</button><button class="link" id="cycBtn" onclick="toggleCycleChart()" style="font-size:13px">Hide</button></span></div>
   <div class="card" id="cycCard"><div class="chart"><canvas id="cCycle"></canvas></div><div class="d" id="cycSub" style="font-size:13px;color:var(--sub);padding:0 16px 12px"></div></div>
 
@@ -181,6 +186,37 @@
   <button class="btn sec2" onclick="go('today')">Cancel</button>
 </div>
 
+<!-- ASSETS -->
+<div class="page" id="p-assets">
+  <h1>Assets</h1>
+  <div class="sub">What you own and what you owe. Update a value whenever it changes.</div>
+  <div class="card">
+    <div class="big" id="nwBig"></div>
+    <div class="hero" id="nwHero"></div>
+  </div>
+  <div class="sec">What makes up your net worth</div>
+  <div class="card"><div class="chart"><canvas id="cAssets"></canvas></div><div id="nwChartSub" style="font-size:13px;color:var(--sub);padding:0 16px 12px"></div></div>
+  <div class="sec">Assets</div>
+  <div class="card" id="assetList"></div>
+  <div class="sec">Debts</div>
+  <div class="card" id="debtList"></div>
+  <button class="btn" onclick="openAsset(null)">Add asset or debt</button>
+</div>
+
+<!-- ASSET (sub-page) -->
+<div class="page" id="p-asset">
+  <h1 id="asTitle">Add asset</h1>
+  <div class="sub">Net worth = all account balances + assets − debts.</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Name</div></div><div class="v" style="flex:1.3"><input id="asName" placeholder="e.g. Gold, Land in Riyadh, Car loan"></div></div>
+    <div class="row"><div class="l"><div class="t">Type</div></div><div class="v"><select id="asKind"><option value="gold">Gold / jewellery</option><option value="car">Car</option><option value="property">Property / land</option><option value="investment">Investment / stocks / funds</option><option value="other">Other asset</option><option value="debt">Debt (money you owe)</option></select></div></div>
+    <div class="row"><div class="l"><div class="t">Value today (SAR)</div><div class="d">for a debt: the amount still owed</div></div><div class="v"><input type="number" inputmode="decimal" id="asValue"></div></div>
+  </div>
+  <button class="btn" onclick="saveAsset()">Save</button>
+  <button class="btn danger" id="asDelete" onclick="deleteAsset()">Delete</button>
+  <button class="btn sec2" onclick="go('assets')">Cancel</button>
+</div>
+
 <!-- FORECAST -->
 <div class="page" id="p-forecast">
   <h1>Forecast</h1>
@@ -240,6 +276,7 @@
   <button class="tab" data-p="items" onclick="go('items')"><span class="ic">☰</span>Items</button>
   <button class="tab" data-p="forecast" onclick="go('forecast')"><span class="ic">📈</span>Forecast</button>
   <button class="tab" data-p="savings" onclick="go('savings')"><span class="ic">◎</span>Savings</button>
+  <button class="tab" data-p="assets" onclick="go('assets')"><span class="ic">◆</span>Assets</button>
   <button class="tab" data-p="loan" onclick="go('loan')"><span class="ic">⌂</span>Home</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -256,7 +293,7 @@
 <div class="zoomov" id="zoomov"><div class="zh"><span id="zTitle">Pinch to zoom · drag to pan</span><span><button class="link" onclick="zoomReset()" style="margin-right:18px">Reset</button><button class="link" onclick="closeZoom()">Done</button></span></div><div class="zc"><canvas id="cZoom"></canvas></div></div>
 
 <script>
-const APP_VERSION = '58';
+const APP_VERSION = '59';
 // reload the page itself when a newer version has been published (home-screen apps cache the old one)
 (function(){ try{ fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'}).then(r=>r.text()).then(t=>{ const m=t.match(/APP_VERSION = '(\d+)'/); if(m && m[1]!==APP_VERSION) location.reload(); }).catch(()=>{}); }catch(e){} })();
 let D = null, charts = {}, chartCfg = {}, zoomChart = null, editRow = null, confirmEarly = false;
@@ -264,7 +301,7 @@ const SAR = v => (v === null || v === undefined || isNaN(v)) ? '—' : (v < 0 ? 
 const $ = id => document.getElementById(id);
 const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1800); }
-function go(p){ document.querySelectorAll('.page').forEach(x=>x.classList.remove('on')); $('p-'+p).classList.add('on'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.p===p)); window.scrollTo(0,0); if(p==='forecast') drawForecast(); if(p==='savings') drawSavings(); if(p==='loan') drawLoan(); }
+function go(p){ document.querySelectorAll('.page').forEach(x=>x.classList.remove('on')); $('p-'+p).classList.add('on'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.p===p)); window.scrollTo(0,0); if(p==='forecast') drawForecast(); if(p==='savings') drawSavings(); if(p==='loan') drawLoan(); if(p==='assets') drawAssets(); }
 const API_URL='https://script.google.com/macros/s/AKfycbwm0NYHq2eXRJvzYdXCO6-ETh56t4cl2ROS8C1Szt-DD81-j4nV2ENSVYBpRhvLZ7pY/exec';
 function token(){ try{ return localStorage.getItem('budgetToken')||''; }catch(e){ return ''; } }
 function showGate(msg){ $('loading').style.display='none'; $('gate').style.display='flex'; $('gateMsg').textContent=msg||''; setTimeout(()=>$('gateIn').focus(),50); }
@@ -287,7 +324,7 @@ document.addEventListener('touchmove',e=>{ if(ptrY===null) return; const dy=e.to
 document.addEventListener('touchend',()=>{ $('ptr').classList.remove('on'); if(ptrArmed) refresh(); ptrY=null; ptrArmed=false; });
 function set(d){ D=d; $('loading').style.display='none'; render(); try{ localStorage.setItem('budgetLast', JSON.stringify(d)); }catch(e){} }
 let showTotal = false; try{ showTotal = sessionStorage.getItem('budgetShowTotal')==='1'; }catch(e){}
-function drawTotal(){ $('tTotal').textContent = showTotal ? SAR(D.total) : 'SAR ••••••'; $('tTotal').style.color = showTotal ? '' : 'var(--sub)'; }
+function drawTotal(){ if($('nwToday')) $('nwToday').textContent = showTotal ? SAR(D.netWorth||0) : 'SAR ••••••'; $('tTotal').textContent = showTotal ? SAR(D.total) : 'SAR ••••••'; $('tTotal').style.color = showTotal ? '' : 'var(--sub)'; }
 function toggleTotal(){ showTotal=!showTotal; try{ sessionStorage.setItem('budgetShowTotal', showTotal?'1':'0'); }catch(e){} drawTotal(); }
 
 function render(){
@@ -372,8 +409,34 @@ function render(){
   let lr=''; show.forEach(k=>{ let v=L[k]; if(typeof v==='number') v=SAR(v); if(v instanceof Date) v=v.toLocaleDateString(); const bad = (k==='Cash left the day after buying' && num(L[k])<0) || (k==='Is the instalment within that limit?' && String(v).indexOf('No')===0); lr += '<div class="row"><div class="l"><div class="t" style="white-space:normal">'+k+'</div></div><div class="v '+(bad?'neg':'')+'" style="white-space:normal;text-align:right;max-width:45%">'+(v===undefined?'—':v)+'</div></div>'; });
   $('loanResults').innerHTML = lr;
   const cur = document.querySelector('.page.on').id.replace('p-','');
-  if(cur==='forecast') drawForecast(); if(cur==='savings') drawSavings(); if(cur==='loan') drawLoan();
+  renderAssets(d);
+  if(cur==='forecast') drawForecast(); if(cur==='savings') drawSavings(); if(cur==='loan') drawLoan(); if(cur==='assets') drawAssets();
 }
+// ---- assets & net worth ----
+const ASSET_LABEL={gold:'Gold / jewellery',car:'Cars',property:'Property / land',investment:'Investments',other:'Other assets',debt:'Debts'};
+const ASSET_COLOR={accounts:'#007AFF',gold:'#FFCC00',car:'#8E8E93',property:'#34C759',investment:'#AF52DE',other:'#30B0C7'};
+let assetRow=null;
+function renderAssets(d){
+  const A=d.assets||[], accTot=d.total||0, aTot=d.assetsTotal||0, dTot=d.debtsTotal||0;
+  $('nwSub').textContent='accounts '+SAR(accTot)+' + assets '+SAR(aTot)+' − debts '+SAR(dTot);
+  $('nwBig').textContent=SAR(d.netWorth||0);
+  $('nwHero').textContent='accounts '+SAR(accTot)+' + assets '+SAR(aTot)+' − debts '+SAR(dTot);
+  const row=a=>'<div class="row" onclick="openAsset('+a.row+')"><div class="l"><div class="t">'+escH(a.name)+'</div><div class="d">'+ASSET_LABEL[a.kind]+(a.updated?' · updated '+fmtAdd(a.updated):'')+'</div></div><div class="v'+(a.kind==='debt'?' neg':'')+'">'+(a.kind==='debt'?'−':'')+SAR(a.value)+' <span class="mini">›</span></div></div>';
+  const as=A.filter(a=>a.kind!=='debt'), ds=A.filter(a=>a.kind==='debt');
+  $('assetList').innerHTML = rowHtml('Bank accounts','all balances from Today',SAR(accTot)) + as.map(row).join('');
+  $('debtList').innerHTML = ds.length ? ds.map(row).join('') : rowHtml('No debts recorded','add the loan balance, car payments still owed…','');
+  drawTotal();
+}
+function drawAssets(){
+  if(!D) return; const A=D.assets||[]; const groups=[['accounts','Bank accounts',Math.max(0,D.total||0)]];
+  ['gold','car','property','investment','other'].forEach(k=>{ const v=A.filter(a=>a.kind===k).reduce((x,a)=>x+a.value,0); if(v>0) groups.push([k,ASSET_LABEL[k],v]); });
+  mk('cAssets',{type:'doughnut',data:{labels:groups.map(g=>g[1]),datasets:[{data:groups.map(g=>g[2]),backgroundColor:groups.map(g=>ASSET_COLOR[g[0]]),borderWidth:0}]},options:{scales:{},cutout:'62%',plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:c=>c.label+': '+SAR(c.raw)}}}}});
+  const tot=groups.reduce((x,g)=>x+g[2],0);
+  $('nwChartSub').textContent = 'Owned '+SAR(tot)+((D.debtsTotal||0)>0?' − debts '+SAR(D.debtsTotal)+' = net worth '+SAR(D.netWorth):'');
+}
+function openAsset(row){ assetRow=row; const a=row?(D.assets||[]).find(x=>x.row===row):null; $('asTitle').textContent=a?(a.kind==='debt'?'Edit debt':'Edit asset'):'Add asset or debt'; $('asName').value=a?a.name:''; $('asKind').value=a?a.kind:'gold'; $('asValue').value=a?a.value:''; $('asDelete').style.display=a?'block':'none'; go('asset'); }
+function saveAsset(){ const n=$('asName').value.trim(); if(!n) return toast('Name is required'); const k=$('asKind').value, v=num($('asValue').value); busy(true); (assetRow?call('editAsset',assetRow,n,k,v):call('addAsset',n,k,v)).then(d=>{busy(false);set(d);go('assets');toast('Saved');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
+function deleteAsset(){ arm('asDelete','Delete',()=>{ busy(true); call('deleteAsset',assetRow).then(d=>{busy(false);set(d);go('assets');toast('Deleted');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }); }
 function num(v){ return typeof v==='number'?v:(parseFloat(String(v).replace(/,/g,''))||0); }
 function money(v){ return (Math.round(num(v)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtField(el){ el.value = money(el.value); }
@@ -386,7 +449,7 @@ function fmtAdd(v){ if(/^\d{4}-\d{2}-\d{2}/.test(v)){ const p=v.slice(0,10).spli
 // ---- charts ----
 function mk(id, cfg){ if(charts[id]) charts[id].destroy(); const base = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:cfg.data.datasets.length>1,labels:{boxWidth:10,font:{size:11}}}},scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:8}},y:{grid:{color:dark()?'#2c2c2e':'#e5e5ea'},ticks:{font:{size:10},callback:v=>(v/1000).toFixed(0)+'k'}}}}; cfg.options=Object.assign(base,cfg.options||{}); charts[id]=new Chart($(id),cfg); chartCfg[id]=cfg; const cv=$(id); if(!cv.dataset.zoomBound){ cv.dataset.zoomBound='1'; cv.addEventListener('click',()=>openZoom(id)); } }
 // ---- full-screen chart with pinch zoom / pan ----
-const ZTITLES = {cCycle:'This cycle', cDaily:'Daily spending vs plan', cBalance:'Cumulative savings', cExpenses:'Expenses per cycle', cSave:'Savings per cycle', cLog:'Spending accounts vs plan', cLoan:'Rent vs buy'};
+const ZTITLES = {cCycle:'This cycle', cDaily:'Daily spending vs plan', cBalance:'Cumulative savings', cExpenses:'Expenses per cycle', cSave:'Savings per cycle', cLog:'Spending accounts vs plan', cLoan:'Rent vs buy', cAssets:'Net worth breakdown'};
 function openZoom(id){ const cfg=chartCfg[id]; if(!cfg) return;
   const o = Object.assign({}, cfg.options); o.plugins = Object.assign({}, cfg.options.plugins||{});
   o.plugins.legend = Object.assign({}, o.plugins.legend||{}, {display:true, labels:Object.assign({}, (o.plugins.legend||{}).labels||{}, {font:{size:13}})});
