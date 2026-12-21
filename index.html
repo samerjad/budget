@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="theme-color" content="#000000">
+<title>Budget</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+<style>
+  :root{--bg:#F2F2F7;--card:#fff;--text:#000;--sub:#6e6e73;--line:#e5e5ea;--blue:#007AFF;--red:#FF3B30;--green:#34C759;--orange:#FF9500}
+  @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#98989d;--line:#2c2c2e}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:17px;-webkit-font-smoothing:antialiased}
+  .page{display:none;padding:0 16px 96px;max-width:640px;margin:0 auto}
+  .page.on{display:block}
+  h1{font-size:34px;font-weight:700;letter-spacing:-.4px;margin:28px 0 2px}
+  .sub{color:var(--sub);font-size:15px;margin-bottom:16px}
+  .sec{font-size:13px;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;margin:22px 0 8px 16px}
+  .card{background:var(--card);border-radius:12px;overflow:hidden}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);min-height:48px;gap:12px}
+  .row:last-child{border-bottom:0}
+  .row .l{flex:1;min-width:0}.row .t{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .d{font-size:13px;color:var(--sub);margin-top:2px}
+  .row .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .big{font-size:40px;font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums;padding:16px 16px 4px}
+  .hero{padding:4px 16px 16px;color:var(--sub);font-size:15px}
+  .pos{color:var(--green)}.neg{color:var(--red)}.warn{color:var(--orange)}.blue{color:var(--blue)}
+  input,select{font:inherit;font-size:17px;color:var(--text);background:transparent;border:0;outline:0;text-align:right;width:100%;font-variant-numeric:tabular-nums}
+  select{text-align:right;-webkit-appearance:none;appearance:none;background:transparent}
+  input[type=date]{text-align:right}
+  .btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:600;margin-top:12px}
+  .btn.sec2{background:var(--card);color:var(--blue)}
+  .btn.danger{background:var(--card);color:var(--red)}
+  .btn:disabled{opacity:.5}
+  .tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(249,249,249,.94);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line);display:flex;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  @media (prefers-color-scheme:dark){.tabs{background:rgba(28,28,30,.94)}}
+  .tab{flex:1;text-align:center;font-size:10px;color:var(--sub);background:none;border:0;font-family:inherit;padding:4px 0}
+  .tab .ic{font-size:22px;display:block;line-height:1.1}
+  .tab.on{color:var(--blue)}
+  .chart{padding:12px 12px 8px;height:220px}
+  .chart canvas{width:100%!important;height:100%!important}
+  .chart[data-empty]{position:relative}.chart[data-empty]::after{content:"Builds up each time you update your balances";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px;text-align:center;padding:0 24px}
+  .sw{position:relative;width:51px;height:31px;border-radius:16px;background:#e9e9ea;flex:none;transition:.2s}
+  .sw.on{background:var(--green)}.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s}
+  .sw.on::after{left:22px}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--blue)}
+  .mini{font-size:13px;color:var(--sub)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:rgba(0,0,0,.85);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+  .toast.on{opacity:1}
+  .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);background:var(--bg);z-index:9}
+  .pill{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--line);color:var(--sub)}
+  details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px}.swatch{width:30px;height:30px;border-radius:50%;border:3px solid transparent;box-sizing:border-box}.swatch.on{border-color:var(--text)}.swatch.none{background:var(--line)}
+  .swatch.custom{background:conic-gradient(#FF3B30,#FFCC00,#34C759,#007AFF,#AF52DE,#FF3B30);color:#fff;font-size:20px;line-height:24px;text-align:center;position:relative;overflow:hidden}
+  .zoomov{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .zoomov.on{display:flex}.zoomov .zh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:15px;color:var(--sub)}.zoomov .zc{flex:1;padding:0 8px 12px;min-height:0;touch-action:none}
+  .chart canvas{cursor:zoom-in}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--sub);margin-top:3px}.kv .n{color:var(--text)}.kv.h{color:var(--text);margin-top:8px}
+  .note{padding:4px 16px 12px}.note .kv{padding:5px 0;border-bottom:1px solid var(--line)}.note .kv:last-child{border-bottom:0}.note .kv .n{text-align:right;white-space:nowrap}
+  .leg{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);margin-top:3px}.leg i{display:inline-block;width:18px;height:0;border-top:2px solid;flex:none}
+  .sheetov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;display:none;align-items:flex-end;justify-content:center}.sheetov.on{display:flex}
+  .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+  .sheet h2{font-size:17px;margin:6px 0 2px}.sheet .sub2{color:var(--sub);font-size:13px;margin-bottom:10px}
+  .sheet .card{margin:0 0 10px}.sheet .row.pick{cursor:pointer}.sheet .row.pick .ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}.sheet .row.pick.on .ck{border-color:var(--blue);background:var(--blue);box-shadow:inset 0 0 0 4px var(--card)}
+  .link{color:var(--blue);background:none;border:0;font:inherit;font-size:15px;padding:0}
+  .refresh{position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;width:36px;height:36px;border-radius:18px;border:0;background:var(--card);color:var(--blue);font-size:20px;line-height:36px;text-align:center;padding:0;z-index:5;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .refresh.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+  .ptr{position:fixed;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:13px;color:var(--sub);opacity:0;transition:.2s;pointer-events:none}.ptr.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="loading" id="loading">Loading…</div>
+<div class="loading" id="gate" style="display:none;flex-direction:column;padding:24px">
+  <div style="width:100%;max-width:360px">
+    <h1 style="margin-top:0">Budget</h1>
+    <div class="sub">Enter your passphrase to open the app on this device.</div>
+    <div class="card"><div class="row"><div class="l"><div class="t">Passphrase</div></div><input id="gateIn" type="password" placeholder="••••••••" autocomplete="current-password"></div></div>
+    <button class="btn" onclick="saveToken()">Open</button>
+    <div class="mini" id="gateMsg" style="margin-top:12px;text-align:center"></div>
+  </div>
+</div>
+<button class="refresh" id="btnRefresh" onclick="refresh()" title="Refresh">↻</button>
+<div class="ptr" id="ptr">Release to refresh</div>
+
+<!-- TODAY -->
+<div class="page on" id="p-today">
+  <h1>Today</h1>
+  <div class="sub" id="dateLine"></div>
+  <div class="sub" id="cycleLine" style="margin-top:2px"></div>
+
+  <div class="card">
+    <div class="big" id="tTotal" onclick="toggleTotal()" style="cursor:pointer"></div>
+    <div class="hero" id="tHero"></div><div class="hero" id="tHero2" style="margin-top:2px"></div>
+    <div id="accRows"></div>
+  </div>
+  <button class="btn" id="btnBal" onclick="saveBalances()">Update balances</button>
+  <button class="btn sec2" onclick="openAcc(null)">Add account</button>
+
+  <div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>This cycle at a glance</span><span><button class="link" id="cycModeBtn" onclick="toggleCycleMode()" style="font-size:13px;margin-right:14px">Full picture</button><button class="link" id="cycBtn" onclick="toggleCycleChart()" style="font-size:13px">Hide</button></span></div>
+  <div class="card" id="cycCard"><div class="chart"><canvas id="cCycle"></canvas></div><div class="d" id="cycSub" style="font-size:13px;color:var(--sub);padding:0 16px 12px"></div></div>
+
+  <div class="sec">Daily spending vs plan</div>
+  <div class="card"><div class="chart"><canvas id="cDaily"></canvas></div><div id="dailySub" style="font-size:13px;color:var(--sub);padding:0 16px 12px"></div></div>
+
+  <div class="sec">Plan check</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Spending</div><div class="d" id="pcSpendSub"></div></div><div class="v" id="pcSpend"></div></div>
+    <div class="row"><div class="l"><div class="t">Savings</div><div class="d" id="pcSaveSub"></div></div><div class="v" id="pcSave"></div></div>
+    <div class="row"><div class="l"><div class="t" id="pcSalT">Salary received this cycle</div><div class="d" id="pcSalSub"></div></div><div class="sw" id="pcSal" onclick="toggleSalary()"></div></div>
+    <div class="row" id="pcNextRow" style="display:none"><div class="l"><div class="t">Next salary landed early?</div><div class="d">tap to start the next cycle from today</div></div><button class="link" onclick="salaryEarly()">Start next cycle</button></div>
+  </div>
+
+  <div class="sec" id="tmTitle">This cycle</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Opening balance</div><div class="d" id="tmOpenSub"></div></div><div class="v" id="tmOpen"></div></div>
+    <div class="row"><div class="l"><div class="t">Expenses this cycle</div><div class="d" id="tmBig"></div></div><div class="v" id="tmPlanned"></div></div>
+    <div class="row"><div class="l"><div class="t">Savings this cycle</div><div class="d" id="tmSaveSub"></div></div><div class="v blue" id="tmSave"></div></div>
+    <div class="row"><div class="l"><div class="t">Should be spent by now</div><div class="d" id="tmDays"></div></div><div class="v" id="tmSpent"></div></div>
+    <div class="row"><div class="l"><div class="t">Still to spend</div></div><div class="v" id="tmRemaining"></div></div>
+    <div class="row"><div class="l"><div class="t">Left for day-to-day items</div><div class="d" id="tmBarsSub">the bar items in the Items tab</div></div><div class="v" id="tmBars"></div></div>
+    <div class="row"><div class="l"><div class="t">Per day for the rest of the cycle</div><div class="d" id="tmDailySub">bar items only (groceries, fuel…) — the part you control</div></div><div class="v" id="tmDaily"></div></div>
+    <div class="row"><div class="l"><div class="t">Closing balance</div><div class="d" id="tmCloseSub">what will be left on the last day — move it to savings then</div></div><div class="v" id="tmClose"></div></div>
+  </div>
+
+  <div class="sec">Payments history</div>
+  <div class="card" id="payHist"></div>
+
+  <div class="sec">Coming up</div>
+  <div class="card" id="upcoming"></div>
+</div>
+
+<!-- ITEMS -->
+<div class="page" id="p-items">
+  <h1>Items</h1>
+  <div class="sub" id="itemsSub"></div>
+  <div class="sec">Due this cycle — switch = paid</div>
+  <div class="mini" style="margin:-4px 16px 8px">Switching an item on takes its amount off your Current balance; switching it back off returns it. Monthly bills start as paid, big items start unpaid.</div>
+  <div class="card" id="itemsMonth"></div>
+  <div class="sec">All items</div>
+  <div class="card" id="itemsAll"></div>
+  <button class="btn" onclick="openEdit(null)">Add item</button>
+</div>
+
+<!-- EDIT (sub-page) -->
+<div class="page" id="p-edit">
+  <h1 id="editTitle">Add item</h1>
+  <div class="sub">Changes go straight into the sheet.</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Name</div></div><div class="v" style="flex:1.3"><input id="eName" placeholder="e.g. Water bill"></div></div>
+    <div class="row"><div class="l"><div class="t">Amount (SAR)</div></div><div class="v"><input type="number" inputmode="decimal" id="eAmount"></div></div>
+    <div class="row"><div class="l"><div class="t">How often</div></div><div class="v"><select id="eFreq" onchange="editHint()">
+      <option>Daily</option><option>Weekly</option><option selected>Monthly</option><option>Quarterly</option><option>Annually</option><option>Annually (Hijri)</option><option>One Time</option></select></div></div>
+    <div class="row" id="eDateRow"><div class="l"><div class="t" id="eDateLabel">Date</div><div class="d" id="eDateHint"></div></div><div class="v"><input type="date" id="eDate"><input id="eHijri" placeholder="18/11" style="display:none"></div></div>
+    <div class="row"><div class="l"><div class="t">Stop after (optional)</div><div class="d">last date this is paid</div></div><div class="v"><input type="date" id="eStop"></div></div>
+    <div class="row" id="eSpreadRow"><div class="l"><div class="t">Spread over the cycle</div><div class="d">counts per day, like groceries (fuel, clothes, toys…)</div></div><div class="sw" id="eSpread" onclick="toggleSpread()"></div></div>
+    <div class="row" id="eWeekRow"><div class="l"><div class="t">Show per week</div><div class="d">display the bar as SAR / week instead of / day</div></div><div class="sw" id="eWeek" onclick="toggleWeek()"></div></div>
+  </div>
+  <button class="btn" onclick="saveEdit()">Save</button>
+  <button class="btn danger" id="eDelete" onclick="deleteEdit()">Delete item</button>
+  <button class="btn sec2" onclick="go('items')">Cancel</button>
+</div>
+
+<!-- ACCOUNT (sub-page) -->
+<div class="page" id="p-acc">
+  <h1 id="accTitle">Add account</h1>
+  <div class="sub">Name it as you like. Tap an account name on Today to come back here.</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Name</div></div><div class="v" style="flex:1.3"><input id="aName" placeholder="e.g. Al Rajhi, Wallet, Emergency fund"></div></div>
+    <div class="row"><div class="l"><div class="t">Type</div><div class="d" id="aKindHint"></div></div><div class="v"><select id="aKind" onchange="accHint()"><option value="spend">Spending</option><option value="save">Savings</option></select></div></div>
+    <div class="row" style="flex-direction:column;align-items:stretch;padding:0"><div class="l" style="padding:12px 16px 0"><div class="t">Colour label</div></div><div class="swatches" id="aColors"></div></div>
+    <div class="row" id="aOrderRow"><div class="l"><div class="t">Position in the list</div><div class="d" id="aOrderSub"></div></div><div class="v"><button class="link" onclick="moveAcc(-1)" style="padding:6px 10px">▲ Up</button> <button class="link" onclick="moveAcc(1)" style="padding:6px 10px">▼ Down</button></div></div>
+    <div class="row" id="aDedRow"><div class="l"><div class="t">Ticked items come out of this</div><div class="d">one spending account carries the deductions (marked ●)</div></div><div class="sw" id="aDed" onclick="this.classList.toggle('on')"></div></div>
+  </div>
+  <button class="btn" onclick="saveAcc()">Save</button>
+  <button class="btn danger" id="aDelete" onclick="deleteAcc()">Delete account</button>
+  <button class="btn sec2" onclick="go('today')">Cancel</button>
+</div>
+
+<!-- FORECAST -->
+<div class="page" id="p-forecast">
+  <h1>Forecast</h1>
+  <div class="sub">Salary cycle by salary cycle, from the Total Plan sheet.</div>
+  <div class="sec">Cumulative savings if the plan holds</div>
+  <div class="card"><div class="chart"><canvas id="cBalance"></canvas></div></div>
+  <div class="sec" id="fcTitle">Upcoming expenses, cycle by cycle</div>
+  <div class="sub" style="margin:-6px 0 8px">Big items are listed under each cycle · tap a cycle to see every item.</div>
+  <div class="card" id="futureList"></div>
+</div>
+
+<!-- SAVINGS -->
+<div class="page" id="p-savings">
+  <h1>Savings</h1>
+  <div class="sub">Savings account versus the plan.</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Savings this cycle</div><div class="d" id="svPlanSub"></div></div><div class="v blue" id="svPlan"></div></div>
+    <div class="row"><div class="l"><div class="t">Savings account should hold</div><div class="d">cumulative savings for this cycle</div></div><div class="v" id="svTarget"></div></div>
+    <div class="row"><div class="l"><div class="t">Savings account now</div></div><div class="v" id="svNow"></div></div>
+    <div class="row"><div class="l"><div class="t">Ahead / behind</div><div class="d" id="svDeltaSub"></div></div><div class="v" id="svDelta"></div></div>
+  </div>
+  <div class="sec">Cumulative savings plan</div>
+  <div class="card"><div class="chart"><canvas id="cSave"></canvas></div></div>
+  <div class="sec">Spending accounts vs the plan</div>
+  <div class="card"><div class="chart"><canvas id="cLog"></canvas></div></div>
+  <div class="sec">Settings</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Salary day of month</div><div class="d">cycles run from this day to the day before the next one; if a salary lands early, switch it on that day and the cycle starts there</div></div><div class="v"><input type="number" inputmode="numeric" id="sSalaryDay" onchange="saveSalaryDay()"></div></div>
+    <div class="row"><div class="l"><div class="t">Monthly salary</div><div class="d">from This Month!A39</div></div><div class="v" id="sSalary"></div></div>
+  </div>
+  <button class="btn sec2" id="btnClose" onclick="closeMonth()">Close this cycle (save a snapshot)</button>
+</div>
+
+<!-- LOAN -->
+<div class="page" id="p-loan">
+  <h1>Home</h1>
+  <div class="sub">Test a purchase; results come from the Home Loan sheet.</div>
+  <div class="card">
+    <div class="row"><div class="l"><div class="t">Home price today</div></div><div class="v"><input type="number" inputmode="decimal" id="lPrice"></div></div>
+    <div class="row"><div class="l"><div class="t">Loan from the bank</div></div><div class="v"><input type="number" inputmode="decimal" id="lLoan"></div></div>
+    <div class="row"><div class="l"><div class="t">Flat rate % / year</div></div><div class="v"><input type="number" inputmode="decimal" step="0.1" id="lRate"></div></div>
+    <div class="row"><div class="l"><div class="t">Loan years</div></div><div class="v"><input type="number" inputmode="numeric" id="lYears"></div></div>
+    <div class="row"><div class="l"><div class="t">Fees % of price</div></div><div class="v"><input type="number" inputmode="decimal" step="0.5" id="lFees"></div></div>
+    <div class="row"><div class="l"><div class="t">Home value growth % / year</div></div><div class="v"><input type="number" inputmode="decimal" step="0.5" id="lGrowth"></div></div>
+    <div class="row"><div class="l"><div class="t">Safety cash to keep</div></div><div class="v"><input type="number" inputmode="decimal" id="lFloor"></div></div>
+    <div class="row"><div class="l"><div class="t">Purchase month to test</div></div><div class="v"><input type="month" id="lMonth"></div></div>
+  </div>
+  <button class="btn" onclick="saveLoan()">Run scenario</button>
+  <div class="sec">Results</div>
+  <div class="card" id="loanResults"></div>
+  <div class="sec">Buy vs keep renting</div>
+  <div class="card"><div class="chart"><canvas id="cLoan"></canvas></div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-p="today" onclick="go('today')"><span class="ic">☀︎</span>Today</button>
+  <button class="tab" data-p="items" onclick="go('items')"><span class="ic">☰</span>Items</button>
+  <button class="tab" data-p="forecast" onclick="go('forecast')"><span class="ic">📈</span>Forecast</button>
+  <button class="tab" data-p="savings" onclick="go('savings')"><span class="ic">◎</span>Savings</button>
+  <button class="tab" data-p="loan" onclick="go('loan')"><span class="ic">⌂</span>Home</button>
+</div>
+<div class="toast" id="toast"></div>
+<div class="sheetov" id="paySheet" onclick="if(event.target===this)closePaySheet()"><div class="sheet">
+  <h2 id="psTitle">Mark as paid</h2><div class="sub2" id="psSub"></div>
+  <div class="card"><div class="row"><div class="l"><div class="t">Amount paid</div><div class="d">change it if you paid a different amount this cycle</div></div><div class="v"><input type="text" inputmode="decimal" id="psAmount" onblur="fmtField(this)" onfocus="rawField(this)" style="width:120px"></div></div></div>
+  <div class="sec" style="margin:4px 0 6px">Take it out of</div>
+  <div class="card" id="psAccounts"></div>
+  <button class="btn" id="psMain" onclick="confirmPay()">Mark paid &amp; deduct</button>
+  <button class="btn sec2" id="psAdd" onclick="addPayment()" style="display:none">Add another payment…</button>
+  <button class="btn sec2" onclick="confirmPay(true)">Mark paid, don't deduct</button>
+  <button class="btn sec2" onclick="closePaySheet()">Cancel</button>
+</div></div>
+<div class="zoomov" id="zoomov"><div class="zh"><span id="zTitle">Pinch to zoom · drag to pan</span><span><button class="link" onclick="zoomReset()" style="margin-right:18px">Reset</button><button class="link" onclick="closeZoom()">Done</button></span></div><div class="zc"><canvas id="cZoom"></canvas></div></div>
+
+<script>
+const APP_VERSION = '57';
+// reload the page itself when a newer version has been published (home-screen apps cache the old one)
+(function(){ try{ fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'}).then(r=>r.text()).then(t=>{ const m=t.match(/APP_VERSION = '(\d+)'/); if(m && m[1]!==APP_VERSION) location.reload(); }).catch(()=>{}); }catch(e){} })();
+let D = null, charts = {}, chartCfg = {}, zoomChart = null, editRow = null, confirmEarly = false;
+const SAR = v => (v === null || v === undefined || isNaN(v)) ? '—' : (v < 0 ? '−' : '') + 'SAR ' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 0});
+const $ = id => document.getElementById(id);
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1800); }
+function go(p){ document.querySelectorAll('.page').forEach(x=>x.classList.remove('on')); $('p-'+p).classList.add('on'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.p===p)); window.scrollTo(0,0); if(p==='forecast') drawForecast(); if(p==='savings') drawSavings(); if(p==='loan') drawLoan(); }
+const API_URL='https://script.google.com/macros/s/AKfycbwm0NYHq2eXRJvzYdXCO6-ETh56t4cl2ROS8C1Szt-DD81-j4nV2ENSVYBpRhvLZ7pY/exec';
+function token(){ try{ return localStorage.getItem('budgetToken')||''; }catch(e){ return ''; } }
+function showGate(msg){ $('loading').style.display='none'; $('gate').style.display='flex'; $('gateMsg').textContent=msg||''; setTimeout(()=>$('gateIn').focus(),50); }
+function saveToken(){ const v=$('gateIn').value.trim(); if(!v) return; try{ localStorage.setItem('budgetToken',v); }catch(e){} $('gateMsg').textContent='Checking…'; call('getData').then(d=>{ $('gate').style.display='none'; set(d); }).catch(e=>{ $('gateMsg').textContent=e.message; }); }
+function call(fn, ...args){
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:token(),fn,args})})
+    .then(r=>r.json())
+    .then(j=>{ if(!j.ok){ if(/passphrase/i.test(j.error)) showGate(token()?'Wrong passphrase':''); throw new Error(j.error); } return j.data; });
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Enter' && document.activeElement && document.activeElement.id==='gateIn') saveToken(); });
+function load(){ if(!token()){ showGate(''); return Promise.resolve(); }
+  let cached=null; try{ cached = JSON.parse(localStorage.getItem('budgetLast')||'null'); }catch(e){}
+  if(cached && cached.cycle){ set(cached); $('btnRefresh').classList.add('spin'); }
+  return call('getData').then(d=>{ set(d); $('btnRefresh').classList.remove('spin'); }).catch(e=>{ $('btnRefresh').classList.remove('spin'); if(!/passphrase/i.test(e.message)){ if(cached) toast('Offline · showing last data'); else $('loading').textContent='Could not load: '+e.message; } }); }
+function refresh(){ const b=$('btnRefresh'); if(b.classList.contains('spin')) return; document.querySelectorAll('#accRows input').forEach(el=>{ delete el.dataset.dirty; }); if($('btnBal')) $('btnBal').textContent='Update balances'; b.classList.add('spin'); call('getData').then(d=>{set(d);toast('Updated');}).catch(e=>toast('Error: '+e.message)).finally(()=>b.classList.remove('spin')); }
+// pull to refresh (touch)
+let ptrY=null, ptrArmed=false;
+document.addEventListener('touchstart',e=>{ ptrY = (window.scrollY<=0) ? e.touches[0].clientY : null; ptrArmed=false; },{passive:true});
+document.addEventListener('touchmove',e=>{ if(ptrY===null) return; const dy=e.touches[0].clientY-ptrY; ptrArmed = dy>80; $('ptr').classList.toggle('on', dy>30); },{passive:true});
+document.addEventListener('touchend',()=>{ $('ptr').classList.remove('on'); if(ptrArmed) refresh(); ptrY=null; ptrArmed=false; });
+function set(d){ D=d; $('loading').style.display='none'; render(); try{ localStorage.setItem('budgetLast', JSON.stringify(d)); }catch(e){} }
+let showTotal = false; try{ showTotal = sessionStorage.getItem('budgetShowTotal')==='1'; }catch(e){}
+function drawTotal(){ $('tTotal').textContent = showTotal ? SAR(D.total) : 'SAR ••••••'; $('tTotal').style.color = showTotal ? '' : 'var(--sub)'; }
+function toggleTotal(){ showTotal=!showTotal; try{ sessionStorage.setItem('budgetShowTotal', showTotal?'1':'0'); }catch(e){} drawTotal(); }
+
+function render(){
+  const d=D;
+  $('dateLine').textContent = hijriToday() + ' · ' + d.hijri;
+  { const e=d.cycle.end.slice(0,10).split('-'); const ns=new Date(+e[0],+e[1]-1,+e[2]+1); const nsTxt=ns.toLocaleDateString('en-GB',{day:'numeric',month:'short'}); const dl=d.cycle.left; $('cycleLine').textContent = (dl<=0 ? 'Last day of the cycle' : dl+(dl===1?' day':' days')+' left in the cycle') + ' · next salary ' + nsTxt; }
+  drawTotal();
+  $('tHero').textContent = 'spending ' + SAR(d.spendable) + ' · savings ' + SAR(d.savings);
+  { const pc = d.thisMonth ? pace(d) : null; const h2=$('tHero2'); if(pc){ const n=v=>Math.round(v).toLocaleString('en-US'); h2.innerHTML = 'day-to-day: '+n(pc.varDue)+' − '+n(pc.spent)+' = <b style="color:var(--text);font-weight:600">'+n(pc.remainingBudget)+'</b>' + (pc.remainingBudget>0 ? ' (<b style="color:'+(pc.need>=pc.perDay?'var(--green)':'var(--red)')+';font-weight:600">SAR '+n(pc.need)+' / day</b>) for '+pc.left+' days' : ' — <b style="color:var(--red)">budget used up, '+n(-pc.remainingBudget)+' over</b>'); } else h2.textContent=''; }
+  renderAccounts(d.accounts||[]);
+  drawCycle(); drawDaily(); renderPayments();
+  // plan check — spending accounts vs plan, savings account vs plan
+  const sg = (v) => (v>=0?'+':'')+SAR(v);
+  const ps=$('pcSpend'); ps.textContent = sg(d.spendDelta); ps.className='v '+(d.spendDelta>=0?'pos':'neg');
+  $('pcSpendSub').textContent = 'spending accounts '+SAR(d.spendable)+' · plan says '+SAR(d.expectedSpendable)+(d.hasOpening?'':' (opening not frozen yet — switch on the salary when it lands)');
+  const pv=$('pcSave'); pv.textContent = sg(d.savingsDelta); pv.className='v '+(d.savingsDelta>=-1?'pos':'neg');
+  $('pcSaveSub').textContent = d.savingsDelta < -1 ? moveText(d)+' · savings accounts '+SAR(d.savings)+' vs plan '+SAR(d.cumTarget) : 'savings accounts '+SAR(d.savings)+' · plan '+SAR(d.cumTarget);
+  $('pcSal').classList.toggle('on', !!d.salaryReceived); $('pcSalSub').textContent = (({'auto':'detected from your balance','manual-yes':'set by you','manual-no':'set by you: not yet','none':'not seen yet · switch on when it lands'})[d.salaryMode] || '') + (d.cycle.early ? ' · cycle started early on '+fmtAdd(d.cycle.start) : '');
+  $('pcNextRow').style.display = (d.hasOpening && d.cycle.left <= 10) ? 'flex' : 'none';
+  // this cycle
+  $('tmTitle').textContent = 'This cycle · '+d.cycle.label;
+  $('tmOpen').textContent = SAR(d.opening); $('tmOpenSub').textContent = d.hasOpening ? 'spendable money the day the salary landed' : (d.salaryReceived?'spendable now':'spendable now + salary to come');
+  $('tmPlanned').textContent=SAR(d.planned);
+  const bigNow = d.thisMonth.filter(x=>x.big).map(x=>x.item+' ('+Math.round(x.due).toLocaleString()+')').join(', '); $('tmBig').textContent = bigNow ? 'incl. '+bigNow : 'regular only';
+  $('tmSave').textContent = SAR(d.savingsPlan); $('tmSaveSub').textContent = d.savingsPlan>=0 ? 'opening − expenses · move it to savings on salary day' : 'opening − expenses · pull this back from savings';
+  $('tmSpent').textContent=SAR(d.spentPlan); $('tmRemaining').textContent=SAR(d.remaining); { const pc=pace(d); $('tmBars').textContent=SAR(Math.max(0,pc.remainingBudget)); $('tmBars').className='v '+(pc.remainingBudget>0?'':'neg'); $('tmBarsSub').textContent='the bar items in the Items tab — '+SAR(pc.spent)+' spent of '+SAR(pc.varDue)+' for the cycle'; const el=$('tmDaily'); el.textContent=SAR(Math.max(0,pc.need)); el.className='v '+(pc.need>=pc.perDay?'pos':(pc.need>0?'':'neg')); $('tmDailySub').textContent = pc.remainingBudget>0 ? 'to finish the cycle on plan — over the remaining '+pc.left+' days (plan pace '+SAR(pc.perDay)+')' : 'the day-to-day budget is used up — '+SAR(-pc.remainingBudget)+' over; anything more comes out of savings'; }
+  $('tmDays').textContent = d.cycle.elapsed+' of '+d.cycle.days+' days gone · '+d.cycle.left+' left';
+  $('tmClose').textContent = SAR(d.closing); { const m=movable(d); const el=document.getElementById('tmCloseSub'); if(el) el.textContent = m.can>0 ? 'what will be left on the last day · you could already move '+SAR(m.can)+' today and stay on plan' : 'what will be left on the last day — move it to savings then · nothing to spare today ('+SAR(m.owed)+' bills unpaid + '+SAR(m.keep)+' day-to-day left)'; }
+  // upcoming: unpaid big items this cycle + next 2 cycles' big lines
+  let up='';
+  d.thisMonth.filter(x=>x.big && !x.paid).forEach(x=> up+=rowHtml(x.item,'this cycle · '+x.freq+' · not paid yet', SAR(x.due)));
+  d.future.slice(0,2).forEach(m=> m.lines.filter(l=>l.freq==='Big').forEach(l=> up+=rowHtml(l.item, m.label+' · '+m.window, SAR(l.amount))));
+  $('upcoming').innerHTML = up || rowHtml('Nothing big coming up','','');
+  // items
+  $('itemsSub').textContent = d.cycle.label+' · planned '+SAR(d.planned)+' · remaining '+SAR(d.remaining);
+  let im='';
+  d.thisMonth.forEach(x=>{
+    const pct = x.due? Math.round(100*(x.due-x.remaining)/x.due):0;
+    const sub = x.synthetic ? 'half of what you saved on bills this cycle, spread over the cycle · '+SAR(x.remaining)+' left' : x.fixed ? (x.paid?'paid':'not paid yet') : (x.perWeek ? SAR(x.perDay*7)+' / week' : SAR(x.perDay)+' / day')+' · '+SAR(x.remaining)+' left';
+    const ctl = x.fixed ? '<div class="sw '+(x.paid?'on':'')+'" onclick="togglePaid(\''+esc(x.item)+'\','+(!x.paid)+')"></div>' : '<div class="v">'+SAR(x.due)+'</div>';
+    const bar = x.fixed ? '' : '<div class="bar"><i style="width:'+pct+'%"></i></div>';
+    im += '<div class="row"><div class="l"><div class="t">'+x.item+(x.fixed?' <span class="v mini" style="color:var(--blue)" onclick="editPaidAmount(\''+esc(x.item)+'\')">'+SAR(x.due)+(x.amountSet?' ✎':'')+'</span>':'')+'</div><div class="d">'+sub+(x.fixed?' · tap the amount to change it':'')+'</div>'+bar+'</div>'+ctl+'</div>';
+  });
+  $('itemsMonth').innerHTML = im || rowHtml('Nothing due this cycle','','');
+  let ia='';
+  d.items.forEach(it=> ia += '<div class="row" onclick="openEdit('+it.row+')"><div class="l"><div class="t">'+it.item+'</div><div class="d">'+it.freq+(it.add?' · '+fmtAdd(it.add):'')+(it.stop?' · stops '+fmtAdd(it.stop):'')+'</div></div><div class="v">'+SAR(it.amount)+' <span class="mini">›</span></div></div>');
+  $('itemsAll').innerHTML = ia;
+  // future list
+  let fl='';
+  const rows = d.forecast.filter(x=>x.key>=d.cycle.key);
+  const pastRows = d.forecast.filter(x=>x.key<d.cycle.key && x.expenses>0);
+  const fcRow = fc=>{ let fl='';
+    const sv = fc.savings; const big = fc.big;
+    const yearBreak = /Jan \d\d$/.test(fc.label) ? ' style="border-top:2px solid var(--sub)"' : '';
+    const prev = fc.cumulative - fc.savings; const bigs = (fc.lines||[]).filter(l=>l[2]);
+    fl += '<details><summary class="row"'+yearBreak+' style="align-items:flex-start"><div class="l"><div class="t">'+fc.label+' <span class="mini">'+fc.window+'</span></div>'
+      + '<div class="kv"><span>Opening</span><span class="n">'+SAR(fc.opening+prev)+' <span class="mini">salary '+SAR(fc.opening)+' + saved '+SAR(prev)+'</span></span></div>'
+      + '<div class="kv"><span>Expenses</span><span class="n">'+SAR(fc.expenses)+'</span></div>'
+      + '<div class="kv"><span>Saved this cycle</span><span class="n '+(sv<0?'neg':'pos')+'">'+(sv>=0?'+':'')+SAR(sv)+'</span></div>'
+      + (bigs.length ? '<div class="kv h"><span>Big items</span><span></span></div>' + bigs.map(l=>'<div class="kv"><span>'+escH(l[0])+'</span><span class="n">'+SAR(l[1])+'</span></div>').join('') : '')
+      + '</div><div class="v"><div class="blue">'+SAR(fc.cumulative)+'</div><div class="mini" style="text-align:right">cumulative</div></div></summary>'
+      + '<div class="kv h" style="padding:6px 16px 0"><span>All items this cycle</span><span></span></div>'
+      + (fc.lines||[]).map(l=>'<div class="row" style="padding:8px 16px 8px 32px;min-height:0"><div class="l"><div class="d" style="color:var(--text)">'+escH(l[0])+(l[2]?' <span class="pill">big</span>':'')+'</div></div><div class="v mini">'+SAR(l[1])+'</div></div>').join('') + '</details>';
+    return fl; };
+  rows.forEach(fc=>{ fl += fcRow(fc); });
+  $('futureList').innerHTML = (pastRows.length ? '<details class="past"><summary class="row"><div class="l"><div class="t">Past cycles</div><div class="d">'+pastRows.length+' cycle'+(pastRows.length>1?'s':'')+' · as recorded when they were live · tap to show</div></div><div class="v mini">›</div></summary>'+pastRows.map(fcRow).join('')+'</details>' : '') + fl;
+  const last = rows[rows.length-1]; $('fcTitle').textContent = 'Upcoming expenses, cycle by cycle · to '+(last?last.label:'');
+  // savings
+  $('svPlan').textContent=SAR(d.savingsPlan); $('svPlanSub').textContent='opening '+SAR(d.opening)+' − expenses '+SAR(d.planned);
+  $('svTarget').textContent=SAR(d.cumTarget); $('svNow').textContent=SAR(d.savings);
+  const sd=$('svDelta'); sd.textContent=sg(d.savingsDelta); sd.className='v '+(d.savingsDelta>=-1?'pos':'neg'); $('svDeltaSub').textContent = d.savingsDelta < -1 ? moveText(d) : 'on plan';
+  $('sSalaryDay').value=d.salaryDay; $('sSalary').textContent=SAR(d.salary);
+  // loan
+  const L = {}; d.loan.forEach(r=>L[r.label]=r.value);
+  $('lPrice').value = num(L['Home price TODAY']); $('lLoan').value=num(L['Loan from the bank']); $('lRate').value=+(num(L['Loan interest rate per year (flat)'])*100).toFixed(2);
+  $('lYears').value=num(L['Loan length (years)']); $('lFees').value=+(num(L['Government + bank fees (% of home price)'])*100).toFixed(1); $('lGrowth').value=+(num(L['Expected rise in home value per year'])*100).toFixed(1);
+  $('lFloor').value=num(L['Safety cash to keep untouched']);
+  const pm = L['Purchase month you want to try (type a date)']; if(pm){ const dt=new Date(pm); if(!isNaN(dt)) $('lMonth').value = dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2); }
+  const show = ['Home price in the month you buy','Cash you must have on purchase day','Monthly loan instalment','First month you could afford to buy','Cash left the day after buying','How much more you pay per month than rent now','Month when owning becomes better than renting','Is the instalment within that limit?','Biggest loan that fits the limit'];
+  let lr=''; show.forEach(k=>{ let v=L[k]; if(typeof v==='number') v=SAR(v); if(v instanceof Date) v=v.toLocaleDateString(); const bad = (k==='Cash left the day after buying' && num(L[k])<0) || (k==='Is the instalment within that limit?' && String(v).indexOf('No')===0); lr += '<div class="row"><div class="l"><div class="t" style="white-space:normal">'+k+'</div></div><div class="v '+(bad?'neg':'')+'" style="white-space:normal;text-align:right;max-width:45%">'+(v===undefined?'—':v)+'</div></div>'; });
+  $('loanResults').innerHTML = lr;
+  const cur = document.querySelector('.page.on').id.replace('p-','');
+  if(cur==='forecast') drawForecast(); if(cur==='savings') drawSavings(); if(cur==='loan') drawLoan();
+}
+function num(v){ return typeof v==='number'?v:(parseFloat(String(v).replace(/,/g,''))||0); }
+function money(v){ return (Math.round(num(v)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtField(el){ el.value = money(el.value); }
+function rawField(el){ const v=num(el.value); el.value = v ? String(Math.round(v*100)/100) : ''; setTimeout(()=>{ try{ el.select(); }catch(e){} },0); }
+function hijriToday(){ try{ return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date()).replace(' AH',''); }catch(e){ return ''; } }
+function esc(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function rowHtml(t,d,v){ return '<div class="row"><div class="l"><div class="t">'+t+'</div>'+(d?'<div class="d">'+d+'</div>':'')+'</div><div class="v">'+v+'</div></div>'; }
+function fmtAdd(v){ if(/^\d{4}-\d{2}-\d{2}/.test(v)){ const p=v.slice(0,10).split('-'); const d=new Date(+p[0],+p[1]-1,+p[2]); return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); } return v; }
+
+// ---- charts ----
+function mk(id, cfg){ if(charts[id]) charts[id].destroy(); const base = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:cfg.data.datasets.length>1,labels:{boxWidth:10,font:{size:11}}}},scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:8}},y:{grid:{color:dark()?'#2c2c2e':'#e5e5ea'},ticks:{font:{size:10},callback:v=>(v/1000).toFixed(0)+'k'}}}}; cfg.options=Object.assign(base,cfg.options||{}); charts[id]=new Chart($(id),cfg); chartCfg[id]=cfg; const cv=$(id); if(!cv.dataset.zoomBound){ cv.dataset.zoomBound='1'; cv.addEventListener('click',()=>openZoom(id)); } }
+// ---- full-screen chart with pinch zoom / pan ----
+const ZTITLES = {cCycle:'This cycle', cDaily:'Daily spending vs plan', cBalance:'Cumulative savings', cExpenses:'Expenses per cycle', cSave:'Savings per cycle', cLog:'Spending accounts vs plan', cLoan:'Rent vs buy'};
+function openZoom(id){ const cfg=chartCfg[id]; if(!cfg) return;
+  const o = Object.assign({}, cfg.options); o.plugins = Object.assign({}, cfg.options.plugins||{});
+  o.plugins.legend = Object.assign({}, o.plugins.legend||{}, {display:true, labels:Object.assign({}, (o.plugins.legend||{}).labels||{}, {font:{size:13}})});
+  o.plugins.zoom = {pan:{enabled:true,mode:'xy'}, zoom:{pinch:{enabled:true}, wheel:{enabled:true}, mode:'xy'}, limits:{x:{min:'original',max:'original',minRange:3}, y:{min:'original',max:'original',minRange:500}}};
+  o.scales = {x:Object.assign({}, cfg.options.scales.x, {ticks:Object.assign({}, cfg.options.scales.x.ticks, {font:{size:12}, maxTicksLimit:12})}), y:Object.assign({}, cfg.options.scales.y, {ticks:Object.assign({}, cfg.options.scales.y.ticks, {font:{size:12}})})};
+  o.interaction = {mode:'nearest', intersect:false};
+  const data = {labels: cfg.data.labels.slice(), datasets: cfg.data.datasets.map(ds=>Object.assign({}, ds, {data: ds.data.slice()}))};
+  $('zTitle').textContent = (ZTITLES[id]||'Chart') + ' · pinch to zoom, drag to pan';
+  $('zoomov').classList.add('on'); document.body.style.overflow='hidden';
+  if(zoomChart) zoomChart.destroy();
+  zoomChart = new Chart($('cZoom'), {type: cfg.type, data: data, options: o});
+}
+function zoomReset(){ if(zoomChart && zoomChart.resetZoom) zoomChart.resetZoom(); }
+function closeZoom(){ $('zoomov').classList.remove('on'); document.body.style.overflow=''; if(zoomChart){ zoomChart.destroy(); zoomChart=null; } }
+function drawForecast(){ const f=D.forecast; const ci=f.findIndex(x=>x.key===D.cycle.key); const nowPt=f.map((x,i)=>i===ci?D.savings:null); const yMax=Math.max(...f.map(x=>x.cumulative), D.savings);
+  mk('cBalance',{type:'line',data:{labels:f.map(x=>x.label),datasets:[
+    {label:'Plan (end of each cycle)',data:f.map(x=>x.cumulative),borderColor:'#007AFF',borderWidth:2,pointRadius:0,tension:.25,fill:{target:'origin',above:'rgba(0,122,255,.08)'},order:2},
+    {label:'Savings now',data:nowPt,borderColor:'#34C759',backgroundColor:'#34C759',pointRadius:6,pointHoverRadius:8,showLine:false,order:1},
+    {label:'Now',data:f.map((x,i)=>i===ci?yMax:null),type:'bar',backgroundColor:'rgba(142,142,147,.18)',barPercentage:1,categoryPercentage:1,order:3}
+  ]},options:{plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:11},filter:i=>i.text!=='Now'}},tooltip:{filter:i=>i.dataset.label!=='Now'}}}}); }
+function drawSavings(){ const f=D.forecast.slice(0,24); mk('cSave',{type:'bar',data:{labels:f.map(x=>x.label),datasets:[{label:'Savings each cycle',data:f.map(x=>x.savings),backgroundColor:f.map(x=>x.savings<0?'#FF3B30':'#8e8e93'),borderRadius:3,order:2},{label:'Cumulative',type:'line',data:f.map(x=>x.cumulative),borderColor:'#007AFF',borderWidth:2,pointRadius:0,tension:.25,order:1}]}}); const l=D.log; if(!l.length){ if(charts.cLog){charts.cLog.destroy();delete charts.cLog;} const c=$('cLog').getContext('2d'); c.clearRect(0,0,$('cLog').width,$('cLog').height); $('cLog').parentElement.setAttribute('data-empty','1'); } else { $('cLog').parentElement.removeAttribute('data-empty'); mk('cLog',{type:'line',data:{labels:l.map(x=>new Date(x.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})),datasets:[{label:'Spending accounts',data:l.map(x=>x.current+(x.card||0)+(x.cash||0)),borderColor:'#007AFF',borderWidth:2,pointRadius:2,tension:.2},{label:'Plan',data:l.map(x=>x.expected),borderColor:'#8e8e93',borderWidth:2,borderDash:[4,4],pointRadius:0,tension:.2}]}}); } }
+function drawLoan(){ const s=D.loanSeries; mk('cLoan',{type:'line',data:{labels:s.map(x=>x.label),datasets:[{label:'Keep renting',data:s.map(x=>x.rent),borderColor:'#8e8e93',borderWidth:2,pointRadius:0,tension:.2},{label:'Buy (cash + home − loan)',data:s.map(x=>x.wealth),borderColor:'#007AFF',borderWidth:2,pointRadius:0,tension:.2}]}}); }
+
+// ---- this-cycle chart: money to spend (plan vs actual) across the cycle ----
+let cycOn = true; try{ cycOn = localStorage.getItem('budgetCycChart')!=='0'; }catch(e){}
+function toggleCycleChart(){ cycOn=!cycOn; try{ localStorage.setItem('budgetCycChart', cycOn?'1':'0'); }catch(e){} drawCycle(); }
+let cycMode = 'spend'; try{ cycMode = localStorage.getItem('budgetCycMode')==='full'?'full':'spend'; }catch(e){}
+function toggleCycleMode(){ cycMode = cycMode==='full'?'spend':'full'; try{ localStorage.setItem('budgetCycMode', cycMode); }catch(e){} drawCycle(); }
+function drawCycle(){
+  const d=D; $('cycCard').style.display = cycOn?'block':'none'; $('cycBtn').textContent = cycOn?'Hide':'Show';
+  $('cycModeBtn').style.display = cycOn?'inline':'none'; $('cycModeBtn').textContent = cycMode==='full' ? 'Spending only' : 'Full picture';
+  if(!cycOn || !d.thisMonth) return;
+  const nd=d.cycle.days, el=d.cycle.elapsed; const p=d.cycle.start.slice(0,10).split('-'); const s0=new Date(+p[0],+p[1]-1,+p[2]);
+  const labels=[]; for(let k=0;k<nd;k++){ const x=new Date(s0); x.setDate(s0.getDate()+k); labels.push(x.toLocaleDateString('en-GB',{day:'numeric',month:'short'})); }
+  let fixedDue=0, varDue=0; d.thisMonth.forEach(it=>{ if(it.fixed) fixedDue+=it.due; else varDue+=it.due; });
+  const top = d.opening - d.moved;                                   // spending money after the savings move
+  const plan = labels.map((_,k)=> top - fixedDue - varDue*(k+1)/nd);   // bills off at the start, bars burn down day by day
+  // red line: the least you must carry out of this cycle so that no upcoming cycle's cumulative drops below zero
+  const fc=d.forecast||[]; const ci=fc.findIndex(x=>x.key===d.cycle.key); const cumCur = ci>=0 ? fc[ci].cumulative : d.cumTarget;
+  let minCum=Infinity, minLab=''; fc.slice(ci+1).forEach(x=>{ if(x.cumulative<minCum){ minCum=x.cumulative; minLab=x.label; } });
+  const reserve = isFinite(minCum) ? Math.max(0, cumCur - minCum) : 0;
+  const redTot = labels.map((_,k)=> reserve + varDue*(nd-k-1)/nd);     // total you must keep today: reserve + what this cycle still needs
+  const redSp  = redTot.map(v => v - d.savings);                        // the part of it your spending accounts must hold, given what savings already holds
+  const endTxt = fmtAdd(d.cycle.end).replace(/ \d{4}$/,'');
+  const kv = (k,v,cls)=>'<div class="kv"><span>'+k+'</span><span class="n '+(cls||'')+'">'+v+'</span></div>';
+  const leg = (col,dash,txt)=>'<div class="leg"><i style="border-color:'+col+';border-top-style:'+(dash||'solid')+'"></i>'+txt+'</div>';
+  const redRows = isFinite(minCum) ? kv('Tightest cycle ahead', minLab+' · '+SAR(minCum)+' cumulative') + kv('Must carry past '+endTxt, SAR(reserve)) : '';
+  // "after bills" = spending money minus the bills still to pay (gap to the plan line = the Spending check); past points from the log
+  const actual = labels.map(()=>null), sav = labels.map(()=>null);
+  (d.log||[]).forEach(l=>{ if(l.delta===null||l.delta===undefined) return; const t=new Date(l.t); const k=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-s0)/86400000); if(k>=0&&k<nd){ actual[k]=plan[k]+l.delta; sav[k]=l.savings; } });
+  if(actual[0]===null){ actual[0]=plan[0]; sav[0]=d.savingsStart; }
+  if(el-1>=0 && el-1<nd){ actual[el-1]=plan[el-1]+d.spendDelta; sav[el-1]=d.savings; }
+  const sg=(v)=>(v>=0?'+':'')+SAR(v);
+  const xs={grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:6}};
+  const ys={grid:{color:dark()?'#2c2c2e':'#e5e5ea'},ticks:{font:{size:10},callback:v=>(v/1000).toFixed(0)+'k'}};
+  if(cycMode==='full'){
+    // everything you own (savings + spending after bills) vs the plan; the plan ends with all remaining money in savings = cumulative target
+    const planTot = plan.map(v => v + d.savingsStart + d.moved);          // = opening + savingsStart − fixed − bars so far; ends at cumTarget
+    const totalA = labels.map((_,k)=> actual[k]===null||sav[k]===null ? null : actual[k]+sav[k]);
+    const endPlan = planTot[nd-1], endYou = endPlan + d.spendDelta;
+    mk('cCycle',{type:'line',data:{labels:labels,datasets:[
+      {label:'Of which savings',data:sav,borderColor:'#34C759',backgroundColor:'rgba(52,199,89,.18)',fill:'origin',borderWidth:2,pointRadius:0,tension:.2,spanGaps:true,order:2},
+      {label:'Total (savings + spending after bills)',data:totalA,borderColor:'#007AFF',backgroundColor:'rgba(0,122,255,.10)',fill:'-1',borderWidth:2.5,pointRadius:totalA.map((v,k)=>k===el-1?4:0),tension:.2,spanGaps:true,order:1},
+      {label:'Plan',data:planTot,borderColor:'#8e8e93',borderWidth:2,borderDash:[4,4],pointRadius:0,tension:0,order:0},
+      {label:'Red line',data:redTot,borderColor:'#FF3B30',borderWidth:2,borderDash:[3,4],pointRadius:0,tension:0,order:2},
+      {label:'Today',data:labels.map((_,k)=>k===el-1?Math.max(...planTot, ...totalA.filter(v=>v!==null)):null),type:'bar',backgroundColor:'rgba(142,142,147,.18)',barPercentage:1,categoryPercentage:1,order:3}
+    ]},options:{plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:11},filter:i=>i.text!=='Today'}},tooltip:{filter:i=>i.dataset.label!=='Today'}},scales:{x:xs,y:Object.assign({beginAtZero:true},ys)}}});
+    const gapR = (el-1>=0&&totalA[el-1]!==null) ? totalA[el-1]-redTot[el-1] : null;
+    $('cycSub').innerHTML = leg('#007AFF','solid','Blue — everything you have after the bills still to pay') + leg('#34C759','solid','Green — the part of it that is in savings') + leg('#8e8e93','dashed','Grey — the plan') + leg('#FF3B30','dotted','Red — the least to keep so no coming cycle hits zero')
+      + '<div class="note" style="padding:8px 0 0">' + kv('Today vs plan', sg(d.spendDelta), d.spendDelta>=0?'pos':'neg') + kv('Plan ends '+endTxt+' with', SAR(endPlan)+' <span class="mini">all in savings</span>') + kv('At your pace you end with', SAR(endYou)) + redRows + (gapR===null?'':kv(gapR>=0?'Above the red line by':'Below the red line by', SAR(Math.abs(gapR)), gapR>=0?'pos':'neg')) + '</div>';
+  } else {
+    const planEnd = plan[nd-1]; const yTop = Math.max(plan[0], ...actual.filter(v=>v!==null));
+    mk('cCycle',{type:'line',data:{labels:labels,datasets:[
+      {label:'You (after bills)',data:actual,borderColor:'#007AFF',backgroundColor:'#007AFF',borderWidth:2.5,pointRadius:actual.map((v,k)=>k===el-1?4:0),tension:.2,spanGaps:true,order:1},
+      {label:'Plan',data:plan,borderColor:'#8e8e93',borderWidth:2,borderDash:[4,4],pointRadius:0,tension:0,order:2},
+      {label:'Red line',data:redSp,borderColor:'#FF3B30',borderWidth:2,borderDash:[3,4],pointRadius:0,tension:0,order:2},
+      {label:'Today',data:labels.map((_,k)=>k===el-1?yTop:null),type:'bar',backgroundColor:'rgba(142,142,147,.18)',barPercentage:1,categoryPercentage:1,order:3}
+    ]},options:{plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:11},filter:i=>i.text!=='Today'}},tooltip:{filter:i=>i.dataset.label!=='Today'}},scales:{x:xs,y:ys}}});
+    $('cycSub').innerHTML = leg('#007AFF','solid','Blue — spending money minus bills still to pay') + leg('#8e8e93','dashed','Grey — the plan (bars burn down day by day)') + leg('#FF3B30','dotted','Red — the least to keep, net of what savings already hold'+(redSp[nd-1]<0?' (below zero = savings cover it)':''))
+      + '<div class="note" style="padding:8px 0 0">' + kv('Today vs plan', sg(d.spendDelta), d.spendDelta>=0?'pos':'neg') + kv('Plan ends '+endTxt+' with', SAR(planEnd)+(planEnd<0?' <span class="mini">only because '+SAR(-planEnd)+' extra sits in savings</span>':' <span class="mini">to move to savings</span>')) + redRows + '</div>';
+  }
+}
+
+// actual day-to-day spending so far = planned so far − how far under plan you are; what's left of the bars budget spread over the remaining days
+// What the spending accounts can really spare right now: balance − bills still unpaid this cycle − day-to-day money for the remaining days.
+function movable(d){ const pc=pace(d); let owed=0; (d.thisMonth||[]).forEach(it=>{ if(it.fixed && !it.paid) owed+=it.due; }); const keep=Math.max(0,pc.remainingBudget); const can=d.spendable-owed-keep; return {can, owed, keep}; }
+// 'move X to savings' wording that checks the money is actually there
+function moveText(d){ const need=-d.savingsDelta; const m=movable(d); if(m.can>=need-1) return 'move '+SAR(need)+' to savings now'; if(m.can>=1) return 'move '+SAR(m.can)+' now, '+SAR(need-m.can)+' more on salary day'; return 'move '+SAR(need)+' to savings — nothing to spare now (spending '+SAR(d.spendable)+', still needed this cycle '+SAR(m.owed+m.keep)+')'; }
+function pace(d){ const nd=d.cycle.days, el=d.cycle.elapsed, left=d.cycle.left; let varDue=0; (d.thisMonth||[]).forEach(it=>{ if(!it.fixed) varDue+=it.due; }); const perDay=varDue/nd; const spent=perDay*el-d.spendDelta; const remainingBudget=varDue-spent; return {varDue, perDay, spent, remainingBudget, need: left>0 ? remainingBudget/left : remainingBudget, left}; }
+// ---- daily spending (bar items) vs the plan's per-day allowance ----
+function drawDaily(){
+  const d=D; if(!d.thisMonth) return;
+  const nd=d.cycle.days, el=d.cycle.elapsed; const p=d.cycle.start.slice(0,10).split('-'); const s0=new Date(+p[0],+p[1]-1,+p[2]);
+  let varDue=0; d.thisMonth.forEach(it=>{ if(!it.fixed) varDue+=it.due; }); const perDay=varDue/nd;
+  const labels=[]; for(let k=0;k<nd;k++){ const x=new Date(s0); x.setDate(s0.getDate()+k); labels.push(x.toLocaleDateString('en-GB',{day:'numeric',month:'short'})); }
+  // cumulative actual spending on bar items up to day k = planned-so-far − (how far under plan you were that day)
+  const known={}; (d.log||[]).forEach(l=>{ if(l.delta===null||l.delta===undefined) return; const t=new Date(l.t); const k=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-s0)/86400000); if(k>=0&&k<el) known[k]=perDay*(k+1)-l.delta; });
+  if(el-1>=0) known[el-1]=perDay*el-d.spendDelta;
+  const cum=[]; let prevK=-1, prevV=0;
+  for(let k=0;k<el;k++){ if(known[k]!==undefined){ const v=known[k]; const span=k-prevK; for(let j=prevK+1;j<=k;j++) cum[j]=prevV+(v-prevV)*(j-prevK)/span; prevK=k; prevV=v; } }
+  for(let k=prevK+1;k<el;k++) cum[k]=prevV;
+  // cumulative view: what you have spent so far vs where the plan says you should be, plus where your pace lands you
+  const planLine=labels.map((_,k)=>perDay*(k+1));
+  const youLine=labels.map((_,k)=> k<el ? cum[k] : null);
+  const paceNow = el>0 ? (cum[el-1]||0)/el : 0;
+  const paceLine=labels.map((_,k)=> k<el-1 ? null : (k===el-1 ? cum[k] : paceNow*(k+1)));
+  const over = (cum[el-1]||0) > perDay*el;
+  mk('cDaily',{type:'line',data:{labels:labels,datasets:[
+    {label:'Spent so far',data:youLine,borderColor:over?'#FF3B30':'#007AFF',backgroundColor:over?'rgba(255,59,48,.12)':'rgba(0,122,255,.12)',fill:true,borderWidth:2.5,pointRadius:0,tension:0,order:1},
+    {label:'Plan ('+Math.round(perDay)+'/day)',data:planLine,borderColor:'#8e8e93',borderWidth:2,borderDash:[4,4],pointRadius:0,order:2},
+    {label:'At your pace',data:paceLine,borderColor:over?'#FF3B30':'#007AFF',borderWidth:1.5,borderDash:[2,3],pointRadius:0,order:3}
+  ]},options:{interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{boxWidth:10,font:{size:11},usePointStyle:false}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.raw===null?'—':SAR(c.raw))}}},scales:{x:{grid:{display:false},ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,grid:{color:dark()?'#2c2c2e':'#e5e5ea'},ticks:{font:{size:10},callback:v=>Math.round(v)}}}}});
+  const spent=cum[el-1]||0, planned=perDay*el;
+  const kv2 = (k,v,cls)=>'<div class="kv"><span>'+k+'</span><span class="n '+(cls||'')+'">'+v+'</span></div>';
+  const pc=pace(d);
+  $('dailySub').innerHTML = '<div class="kv" style="margin-bottom:4px">Day-to-day items only (groceries, fuel, restaurants…)</div><div class="note" style="padding:0">' + kv2('Spent so far ('+el+' days)', SAR(spent)) + kv2('Planned so far', SAR(planned)) + kv2('Your pace', SAR(spent/el)+' / day', spent/el<=perDay?'pos':'neg') + kv2('Plan', SAR(perDay)+' / day') + (pc.remainingBudget>0 ? kv2('To finish on plan, spend at most', SAR(pc.need)+' / day <span class="mini">for '+pc.left+' days</span>', pc.need>=perDay?'pos':'neg') : kv2('Day-to-day budget', 'used up — '+SAR(-pc.remainingBudget)+' over', 'neg')) + kv2('At your pace the cycle ends at', SAR(paceNow*nd)+' <span class="mini">budget '+SAR(varDue)+'</span>', paceNow*nd<=varDue?'pos':'neg') + '</div><div class="kv" style="margin-top:6px">Measured from your balance updates — the line moves when you update balances.</div>';
+}
+// ---- payments history (ticked items, newest first) ----
+function renderPayments(){
+  const ps=(D.payments||[]); const el=$('payHist'); if(!el) return;
+  if(!ps.length){ el.innerHTML='<div class="row"><div class="l"><div class="d">Nothing ticked yet</div></div></div>'; return; }
+  let h='', lastCycle=null;
+  ps.slice(0,40).forEach(x=>{ const dt=new Date(x.when).toLocaleDateString('en-GB',{day:'numeric',month:'short'}); if(x.cycle!==lastCycle){ h+='<div class="row" style="min-height:0;padding:8px 16px"><div class="l"><div class="d">'+(x.cycle===D.cycle.key?'This cycle · ':'')+x.cycleLabel+'</div></div></div>'; lastCycle=x.cycle; }
+    h+='<div class="row"><div class="l"><div class="t">'+escH(x.item)+(x.big?' <span class="pill">big</span>':'')+'</div><div class="d">paid '+dt+(x.deducted?'':' · not deducted (assumed paid)')+'</div></div><div class="v">'+SAR(x.amount)+'</div></div>'; });
+  el.innerHTML=h;
+}
+
+// ---- actions ----
+function busy(b){ document.querySelectorAll('.btn').forEach(x=>x.disabled=b); }
+// ---- accounts ----
+let accKey = '';
+function markDirty(el){ el.dataset.dirty='1'; $('btnBal').textContent='Update balances — unsaved changes'; }
+function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function renderAccounts(accs){
+  const key = accs.map(a=>a.row+'|'+a.name+'|'+a.kind+'|'+(a.deduct?1:0)+'|'+(a.color||'')).join(';');
+  if(key!==accKey){
+    accKey=key;
+    $('accRows').innerHTML = accs.length ? accs.map(a=>'<div class="row"><div class="l" onclick="openAcc('+a.row+')" style="cursor:pointer"><div class="t">'+(a.color?'<span class="dot" style="background:'+a.color+'"></span>':'')+escH(a.name)+(a.deduct?' <span class="mini">●</span>':'')+'</div><div class="d">'+(a.kind==='save'?'savings':'spending')+' <span class="mini">›</span></div></div><div class="v"><input type="text" inputmode="decimal" data-row="'+a.row+'" oninput="markDirty(this)" onblur="fmtField(this)" onfocus="rawField(this)"></div></div>').join('') : '<div class="row"><div class="l"><div class="d">No accounts yet — add one below</div></div></div>';
+  }
+  accs.forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(el && document.activeElement!==el && !el.dataset.dirty) el.value=money(a.balance); });
+}
+function saveBalances(){
+  const list=[]; let dSp=0, dSv=0;
+  (D.accounts||[]).forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(!el) return; const v=Math.round(num(el.value)*100)/100; const dv=v-a.balance; if(a.kind==='save') dSv+=dv; else dSp+=dv; a.balance=v; list.push({row:a.row,balance:v}); });
+  const da=(D.accounts||[]).find(a=>a.row===D.deductRow); D.current = da?da.balance:D.current;
+  D.spendable+=dSp; D.savings+=dSv; D.total+=dSp+dSv; D.spendDelta+=dSp; D.savingsDelta+=dSv; D.moved+=dSv; D.expectedSpendable-=dSv; D.closing+=dSp;
+  document.querySelectorAll('#accRows input').forEach(el=>{ delete el.dataset.dirty; }); $('btnBal').textContent='Update balances';
+  render(); syncing(true); toast('Saving…'); const my=++reqSeq;
+  call('updateAccounts', list).then(d=>{settle(my,d); toast('Balances saved');}).catch(e=>{syncing(false);toast('Not saved: '+e.message); load();}); }
+let accRow=null;
+const COLORS=['','#FF3B30','#FF6B6B','#FF9500','#FFB340','#FFCC00','#FFE066','#34C759','#30D158','#00A86B','#1B998B','#30B0C7','#5AC8FA','#007AFF','#0A84FF','#003F88','#5856D6','#7B61FF','#AF52DE','#DA70D6','#FF2D55','#FF6FA3','#A2845E','#8B4513','#D2B48C','#8E8E93','#48484A','#FFFFFF'];
+let accColor='';
+function drawSwatches(){ const custom = accColor && COLORS.indexOf(accColor.toUpperCase())<0 && COLORS.indexOf(accColor)<0; $('aColors').innerHTML = COLORS.map(c=>'<div class="swatch'+(c?'':' none')+(c.toUpperCase()===(accColor||'').toUpperCase()?' on':'')+'" style="'+(c?'background:'+c+(c==='#FFFFFF'?';border-color:var(--line)':''):'')+'" onclick="pickColor(\''+c+'\')"></div>').join('') + '<label class="swatch custom'+(custom?' on':'')+'" style="'+(custom?'background:'+accColor:'')+'" title="Custom colour"><input type="color" value="'+(accColor||'#007AFF')+'" oninput="pickColor(this.value)" style="opacity:0;width:0;height:0;position:absolute">'+(custom?'':'+')+'</label>'; }
+function pickColor(c){ accColor=c; drawSwatches(); }
+function openAcc(row){ accRow=row; const a=row?(D.accounts||[]).find(x=>x.row===row):null; $('accTitle').textContent=a?'Edit account':'Add account'; $('aName').value=a?a.name:''; $('aKind').value=a?a.kind:'spend'; $('aDed').classList.toggle('on', !!(a&&a.deduct)); accColor=a?(a.color||''):''; drawSwatches(); $('aOrderRow').style.display=a?'flex':'none'; orderSub(); $('aDelete').style.display=a?'block':'none'; $('aDelete').textContent='Delete account'; accHint(); go('acc'); }
+function orderSub(){ const l=D.accounts||[]; const i=l.findIndex(x=>x.row===accRow); $('aOrderSub').textContent = i>=0 ? (i+1)+' of '+l.length : ''; }
+function moveAcc(dir){ if(!accRow) return; const l=D.accounts||[]; const i=l.findIndex(x=>x.row===accRow); const j=i+dir; if(i<0||j<0||j>=l.length) return; const t=l[i]; l[i]=l[j]; l[j]=t; orderSub(); renderAccounts(l); syncing(true); const my=++reqSeq; call('moveAccount',accRow,dir).then(d=>{settle(my,d); orderSub();}).catch(e=>{syncing(false);toast('Not saved: '+e.message); load();}); }
+function accHint(){ const k=$('aKind').value; $('aKindHint').textContent = k==='save' ? 'counts towards the Savings check' : 'money to spend this cycle (Spending check)'; $('aDedRow').style.display = k==='save'?'none':'flex'; }
+function saveAcc(){ const name=$('aName').value.trim(); if(!name) return toast('Name is required'); const kind=$('aKind').value; const ded = kind==='spend' && $('aDed').classList.contains('on'); busy(true);
+  (accRow ? call('editAccount',accRow,name,kind,ded,accColor) : call('addAccount',name,kind,ded,accColor)).then(d=>{busy(false);set(d);go('today');toast(accRow?'Account updated':'Account added');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
+function deleteAcc(){ const a=(D.accounts||[]).find(x=>x.row===accRow); if(a && Math.abs(a.balance)>0.005 && !armed['aDelete']) toast('Balance '+SAR(a.balance)+' will leave the totals — tap again to confirm');
+  arm('aDelete','Delete account',()=>{ busy(true); call('deleteAccount',accRow).then(d=>{busy(false);set(d);go('today');toast('Account removed');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }); }
+// Optimistic: apply the tick on screen right away, then let the server's answer replace it.
+let pending = 0, reqSeq = 0, lastSeen = 0, outOfOrder = false;
+function syncing(on){ pending += on?1:-1; $('btnRefresh').classList.toggle('spin', pending>0); }
+// only the answer to the newest request is applied; if answers came back out of order, re-read from the server afterwards
+function settle(my, d){ syncing(false); if(my<lastSeen) outOfOrder=true; lastSeen=Math.max(lastSeen,my); if(my===reqSeq){ if(outOfOrder){ outOfOrder=false; call('getData').then(set).catch(()=>{}); } else set(d); } }
+function togglePaid(item,paid){
+  const it=D.thisMonth.find(x=>x.item===item); if(!it) return;
+  if(paid){ openPaySheet(item); return; }
+  const was=it.paid; const due=it.due;
+  it.paid=paid; it.remaining=paid?0:due; it.done=paid?due:0;
+  D.remaining += paid?-due:due; D.spentPlan += paid?due:-due;
+  const da=(D.accounts||[]).find(a=>a.row===D.deductRow);
+  if(paid && !was){ D.current-=due; D.spendable-=due; D.expectedSpendable-=due; if(da) da.balance-=due; }
+  if(!paid && was && !it.defPaidUntouched){ D.current+=due; D.spendable+=due; D.expectedSpendable+=due; if(da) da.balance+=due; }
+  render(); syncing(true); const my=++reqSeq;
+  call('setPaid',item,paid).then(d=>settle(my,d)).catch(e=>{ syncing(false); toast('Not saved: '+e.message); load(); });
+}
+// Change what a bill actually costs this cycle (e.g. giving Nour more this month). Ticks it with that amount; the plan for this cycle uses it too.
+function editPaidAmount(item){ openPaySheet(item); }
+// ---- pay sheet: confirm amount and which account the money comes out of ----
+let psItem=null, psAcct=null;
+function openPaySheet(item){
+  const it=D.thisMonth.find(x=>x.item===item); if(!it) return; psItem=item;
+  const spend=(D.accounts||[]).filter(a=>a.kind==='spend');
+  psAcct = it.paid && it.acct ? it.acct : D.deductRow;
+  $('psTitle').textContent = (it.paid?'Change ':'Mark as paid — ')+item;
+  $('psSub').textContent = it.paid ? 'already ticked'+(it.deducted>0?' · '+SAR(it.deducted)+' was taken out':' · nothing was deducted') : 'planned '+SAR(it.due);
+  $('psAmount').value = money(it.due);
+  $('psMain').textContent = it.paid ? 'Save new total' : 'Mark paid & deduct'; $('psAdd').style.display = it.paid ? 'block' : 'none';
+  $('psAccounts').innerHTML = spend.map(a=>'<div class="row pick'+(a.row===psAcct?' on':'')+'" onclick="pickAcct('+a.row+')"><div class="l"><div class="t">'+(a.color?'<span class="dot" style="background:'+a.color+'"></span>':'')+escH(a.name)+(a.deduct?' <span class="mini">●</span>':'')+'</div><div class="d">'+SAR(a.balance)+' now</div></div><div class="ck"></div></div>').join('');
+  $('paySheet').classList.add('on'); document.body.style.overflow='hidden';
+}
+function pickAcct(row){ psAcct=row; document.querySelectorAll('#psAccounts .row.pick').forEach(el=>el.classList.toggle('on', el.getAttribute('onclick')==='pickAcct('+row+')')); }
+function closePaySheet(){ $('paySheet').classList.remove('on'); document.body.style.overflow=''; psItem=null; }
+function addPayment(){ const it=D.thisMonth.find(x=>x.item===psItem); if(!it) return; const v=prompt('Extra amount paid now for '+psItem+' (SAR)','' ); if(v===null) return; const extra=num(v); if(!(extra>0)) return toast('Enter an amount above zero'); $('psAmount').value=money(it.due+extra); toast('New total '+SAR(it.due+extra)+' — tap Save new total'); }
+function confirmPay(noDeduct){
+  const item=psItem; const it=D.thisMonth.find(x=>x.item===item); if(!it) return closePaySheet();
+  const amt=num($('psAmount').value); if(!(amt>0)) return toast('Enter an amount above zero');
+  const acct = noDeduct ? 'none' : psAcct; const accName = noDeduct ? null : ((D.accounts||[]).find(a=>a.row===acct)||{}).name;
+  closePaySheet(); syncing(true); toast('Saving…'); const my=++reqSeq;
+  call('setPaid',item,true,amt,acct).then(d=>{settle(my,d); toast(item+' · '+SAR(amt)+(noDeduct?' · nothing deducted':' taken out of '+accName));}).catch(e=>{ syncing(false); toast('Not saved: '+e.message); load(); });
+}
+function openEdit(row){ editRow=row; const it = row? D.items.find(x=>x.row===row):null; $('editTitle').textContent = it?'Edit item':'Add item'; $('eDelete').style.display = it?'block':'none';
+  $('eName').value=it?it.item:''; $('eAmount').value=it?it.amount:''; $('eFreq').value=it?it.freq:'Monthly';
+  $('eDate').value = (it && it.add && /^\d{4}-/.test(it.add)) ? it.add.slice(0,10) : ''; $('eHijri').value = (it && it.add && !/^\d{4}-/.test(it.add)) ? it.add : '';
+  $('eStop').value = it && it.stop ? it.stop.slice(0,10) : ''; $('eSpread').classList.toggle('on', !!(it && it.spread)); $('eWeek').classList.toggle('on', !!(it && it.perWeek)); editHint(); go('edit'); }
+function toggleWeek(){ if(!editRow) return toast('Save the item first, then set this'); const it=D.items.find(x=>x.row===editRow); const on=!it.perWeek; $('eWeek').classList.toggle('on',on); call('setSetting','perWeek:'+it.item, on?'true':'false').then(d=>{set(d);toast(on?'Shown per week':'Shown per day');}).catch(e=>toast('Error: '+e.message)); }
+function toggleSpread(){ if(!editRow) return toast('Save the item first, then set this'); const it=D.items.find(x=>x.row===editRow); const on=!it.spread; $('eSpread').classList.toggle('on',on); call('setSpread',it.item,on).then(d=>{set(d);toast(on?'Spread over the month':'Paid once a month');}).catch(e=>toast('Error: '+e.message)); }
+function editHint(){ const f=$('eFreq').value; const r=$('eDateRow'); const h={'Quarterly':'first payment date (sets the 3-month cycle)','Annually':'first month it is due (leave empty for January)','Annually (Hijri)':'Hijri day/month, e.g. 18/11','One Time':'the date it is due'}[f]; r.style.display = h?'flex':'none'; $('eSpreadRow').style.display = f==='Monthly'?'flex':'none'; const it0=editRow?D.items.find(x=>x.row===editRow):null; $('eWeekRow').style.display = (f==='Daily'||f==='Weekly'||(f==='Monthly'&&it0&&it0.spread))?'flex':'none'; $('eDateHint').textContent=h||''; $('eDateLabel').textContent = f==='One Time'?'Due date':(f==='Annually (Hijri)'?'Hijri date':'Date'); $('eDate').style.display = f==='Annually (Hijri)'?'none':'block'; $('eHijri').style.display = f==='Annually (Hijri)'?'block':'none'; }
+function saveEdit(){ const f=$('eFreq').value; const o={row:editRow,item:$('eName').value.trim(),amount:num($('eAmount').value),freq:f,add: f==='Annually (Hijri)'?$('eHijri').value.trim():($('eDate').value||''),stop:$('eStop').value||''}; if(!o.item) return toast('Name is required'); busy(true); call(editRow?'editExpense':'addExpense',o).then(d=>{busy(false);set(d);go('items');toast('Saved to sheet');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
+let armed={};
+function arm(id,label,fn){ const b=$(id); if(armed[id]){ clearTimeout(armed[id]); armed[id]=null; b.textContent=label; fn(); return; } b.textContent='Tap again to confirm'; armed[id]=setTimeout(()=>{armed[id]=null;b.textContent=label;},3000); }
+function deleteEdit(){ arm('eDelete','Delete item',()=>{ busy(true); call('deleteExpense',editRow).then(d=>{busy(false);set(d);go('items');toast('Deleted');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }); }
+function saveLoan(){ busy(true); const m=$('lMonth').value; call('updateLoan',{price:num($('lPrice').value),loan:num($('lLoan').value),rate:num($('lRate').value),years:num($('lYears').value),fees:num($('lFees').value),growth:num($('lGrowth').value),floor:num($('lFloor').value),month:m?m+'-01':null}).then(d=>{busy(false);set(d);toast('Scenario updated');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
+function toggleSalary(){ const on=!D.salaryReceived; if(on && D.hasOpening){ return salaryEarly(); } $('pcSal').classList.toggle('on',on); call('salaryLanded', on).then(d=>{set(d);toast(on?'Salary counted · opening balance frozen':'Salary not counted');}).catch(e=>toast('Error: '+e.message)); }
+function salaryEarly(){ if(!confirmEarly){ confirmEarly=true; toast('Tap again to start the next cycle from today'); setTimeout(()=>confirmEarly=false,3000); return; } confirmEarly=false; call('salaryLanded', true).then(d=>{set(d);toast('New cycle started today');}).catch(e=>toast('Error: '+e.message)); }
+function saveSalaryDay(){ call('setSetting','salaryDay',num($('sSalaryDay').value)).then(d=>{set(d);toast('Saved');}); }
+function closeMonth(){ arm('btnClose','Close this cycle (save a snapshot)',()=>{ call('monthlyClose').then(d=>{set(d);toast('Cycle closed');}); }); }
+load();
+</script>
+</body>
+</html>
