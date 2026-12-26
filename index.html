@@ -177,6 +177,8 @@
   <div class="card">
     <div class="row"><div class="l"><div class="t">Name</div></div><div class="v" style="flex:1.3"><input id="aName" placeholder="e.g. Al Rajhi, Wallet, Emergency fund"></div></div>
     <div class="row"><div class="l"><div class="t">Type</div><div class="d" id="aKindHint"></div></div><div class="v"><select id="aKind" onchange="accHint()"><option value="spend">Spending</option><option value="save">Savings</option></select></div></div>
+    <div class="row"><div class="l"><div class="t">Currency</div><div class="d">balances are typed in this currency; totals are shown in SAR</div></div><div class="v"><select id="aCur" onchange="curHint()"><option>SAR</option><option>CAD</option><option>USD</option><option>JOD</option><option>EUR</option><option>GBP</option></select></div></div>
+    <div class="row" id="aRateRow" style="display:none"><div class="l"><div class="t" id="aRateLabel">1 CAD = ? SAR</div><div class="d">exchange rate used for the totals</div></div><div class="v"><input type="number" inputmode="decimal" step="0.0001" id="aRate"></div></div>
     <div class="row" style="flex-direction:column;align-items:stretch;padding:0"><div class="l" style="padding:12px 16px 0"><div class="t">Colour label</div></div><div class="swatches" id="aColors"></div></div>
     <div class="row" id="aOrderRow"><div class="l"><div class="t">Position in the list</div><div class="d" id="aOrderSub"></div></div><div class="v"><button class="link" onclick="moveAcc(-1)" style="padding:6px 10px">▲ Up</button> <button class="link" onclick="moveAcc(1)" style="padding:6px 10px">▼ Down</button></div></div>
     <div class="row" id="aDedRow"><div class="l"><div class="t">Ticked items come out of this</div><div class="d">one spending account carries the deductions (marked ●)</div></div><div class="sw" id="aDed" onclick="this.classList.toggle('on')"></div></div>
@@ -293,7 +295,7 @@
 <div class="zoomov" id="zoomov"><div class="zh"><span id="zTitle">Pinch to zoom · drag to pan</span><span><button class="link" onclick="zoomReset()" style="margin-right:18px">Reset</button><button class="link" onclick="closeZoom()">Done</button></span></div><div class="zc"><canvas id="cZoom"></canvas></div></div>
 
 <script>
-const APP_VERSION = '59';
+const APP_VERSION = '60';
 // reload the page itself when a newer version has been published (home-screen apps cache the old one)
 (function(){ try{ fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'}).then(r=>r.text()).then(t=>{ const m=t.match(/APP_VERSION = '(\d+)'/); if(m && m[1]!==APP_VERSION) location.reload(); }).catch(()=>{}); }catch(e){} })();
 let D = null, charts = {}, chartCfg = {}, zoomChart = null, editRow = null, confirmEarly = false;
@@ -584,16 +586,16 @@ let accKey = '';
 function markDirty(el){ el.dataset.dirty='1'; $('btnBal').textContent='Update balances — unsaved changes'; }
 function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function renderAccounts(accs){
-  const key = accs.map(a=>a.row+'|'+a.name+'|'+a.kind+'|'+(a.deduct?1:0)+'|'+(a.color||'')).join(';');
+  const key = accs.map(a=>a.row+'|'+a.name+'|'+a.kind+'|'+(a.deduct?1:0)+'|'+(a.color||'')+'|'+(a.currency||'')+'|'+(a.currency&&a.currency!=='SAR'?a.balance:'')).join(';');
   if(key!==accKey){
     accKey=key;
-    $('accRows').innerHTML = accs.length ? accs.map(a=>'<div class="row"><div class="l" onclick="openAcc('+a.row+')" style="cursor:pointer"><div class="t">'+(a.color?'<span class="dot" style="background:'+a.color+'"></span>':'')+escH(a.name)+(a.deduct?' <span class="mini">●</span>':'')+'</div><div class="d">'+(a.kind==='save'?'savings':'spending')+' <span class="mini">›</span></div></div><div class="v"><input type="text" inputmode="decimal" data-row="'+a.row+'" oninput="markDirty(this)" onblur="fmtField(this)" onfocus="rawField(this)"></div></div>').join('') : '<div class="row"><div class="l"><div class="d">No accounts yet — add one below</div></div></div>';
+    $('accRows').innerHTML = accs.length ? accs.map(a=>'<div class="row"><div class="l" onclick="openAcc('+a.row+')" style="cursor:pointer"><div class="t">'+(a.color?'<span class="dot" style="background:'+a.color+'"></span>':'')+escH(a.name)+(a.deduct?' <span class="mini">●</span>':'')+'</div><div class="d">'+(a.kind==='save'?'savings':'spending')+(a.currency&&a.currency!=='SAR'?' · '+a.currency+' · ≈ '+SAR(a.balance):'')+' <span class="mini">›</span></div></div><div class="v"><input type="text" inputmode="decimal" data-row="'+a.row+'" oninput="markDirty(this)" onblur="fmtField(this)" onfocus="rawField(this)"></div></div>').join('') : '<div class="row"><div class="l"><div class="d">No accounts yet — add one below</div></div></div>';
   }
-  accs.forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(el && document.activeElement!==el && !el.dataset.dirty) el.value=money(a.balance); });
+  accs.forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(el && document.activeElement!==el && !el.dataset.dirty) el.value=money(a.native!==undefined?a.native:a.balance); });
 }
 function saveBalances(){
   const list=[]; let dSp=0, dSv=0;
-  (D.accounts||[]).forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(!el) return; const v=Math.round(num(el.value)*100)/100; const dv=v-a.balance; if(a.kind==='save') dSv+=dv; else dSp+=dv; a.balance=v; list.push({row:a.row,balance:v}); });
+  (D.accounts||[]).forEach(a=>{ const el=document.querySelector('#accRows input[data-row="'+a.row+'"]'); if(!el) return; const v=Math.round(num(el.value)*100)/100; const rate=a.rate||1; const sarV=Math.round(v*rate*100)/100; const dv=sarV-a.balance; if(a.kind==='save') dSv+=dv; else dSp+=dv; a.native=v; a.balance=sarV; list.push({row:a.row,balance:v}); });
   const da=(D.accounts||[]).find(a=>a.row===D.deductRow); D.current = da?da.balance:D.current;
   D.spendable+=dSp; D.savings+=dSv; D.total+=dSp+dSv; D.spendDelta+=dSp; D.savingsDelta+=dSv; D.moved+=dSv; D.expectedSpendable-=dSv; D.closing+=dSp;
   document.querySelectorAll('#accRows input').forEach(el=>{ delete el.dataset.dirty; }); $('btnBal').textContent='Update balances';
@@ -604,12 +606,13 @@ const COLORS=['','#FF3B30','#FF6B6B','#FF9500','#FFB340','#FFCC00','#FFE066','#3
 let accColor='';
 function drawSwatches(){ const custom = accColor && COLORS.indexOf(accColor.toUpperCase())<0 && COLORS.indexOf(accColor)<0; $('aColors').innerHTML = COLORS.map(c=>'<div class="swatch'+(c?'':' none')+(c.toUpperCase()===(accColor||'').toUpperCase()?' on':'')+'" style="'+(c?'background:'+c+(c==='#FFFFFF'?';border-color:var(--line)':''):'')+'" onclick="pickColor(\''+c+'\')"></div>').join('') + '<label class="swatch custom'+(custom?' on':'')+'" style="'+(custom?'background:'+accColor:'')+'" title="Custom colour"><input type="color" value="'+(accColor||'#007AFF')+'" oninput="pickColor(this.value)" style="opacity:0;width:0;height:0;position:absolute">'+(custom?'':'+')+'</label>'; }
 function pickColor(c){ accColor=c; drawSwatches(); }
-function openAcc(row){ accRow=row; const a=row?(D.accounts||[]).find(x=>x.row===row):null; $('accTitle').textContent=a?'Edit account':'Add account'; $('aName').value=a?a.name:''; $('aKind').value=a?a.kind:'spend'; $('aDed').classList.toggle('on', !!(a&&a.deduct)); accColor=a?(a.color||''):''; drawSwatches(); $('aOrderRow').style.display=a?'flex':'none'; orderSub(); $('aDelete').style.display=a?'block':'none'; $('aDelete').textContent='Delete account'; accHint(); go('acc'); }
+function openAcc(row){ accRow=row; const a=row?(D.accounts||[]).find(x=>x.row===row):null; $('accTitle').textContent=a?'Edit account':'Add account'; $('aName').value=a?a.name:''; $('aKind').value=a?a.kind:'spend'; $('aCur').value=a?(a.currency||'SAR'):'SAR'; curHint(); $('aDed').classList.toggle('on', !!(a&&a.deduct)); accColor=a?(a.color||''):''; drawSwatches(); $('aOrderRow').style.display=a?'flex':'none'; orderSub(); $('aDelete').style.display=a?'block':'none'; $('aDelete').textContent='Delete account'; accHint(); go('acc'); }
 function orderSub(){ const l=D.accounts||[]; const i=l.findIndex(x=>x.row===accRow); $('aOrderSub').textContent = i>=0 ? (i+1)+' of '+l.length : ''; }
 function moveAcc(dir){ if(!accRow) return; const l=D.accounts||[]; const i=l.findIndex(x=>x.row===accRow); const j=i+dir; if(i<0||j<0||j>=l.length) return; const t=l[i]; l[i]=l[j]; l[j]=t; orderSub(); renderAccounts(l); syncing(true); const my=++reqSeq; call('moveAccount',accRow,dir).then(d=>{settle(my,d); orderSub();}).catch(e=>{syncing(false);toast('Not saved: '+e.message); load();}); }
 function accHint(){ const k=$('aKind').value; $('aKindHint').textContent = k==='save' ? 'counts towards the Savings check' : 'money to spend this cycle (Spending check)'; $('aDedRow').style.display = k==='save'?'none':'flex'; }
-function saveAcc(){ const name=$('aName').value.trim(); if(!name) return toast('Name is required'); const kind=$('aKind').value; const ded = kind==='spend' && $('aDed').classList.contains('on'); busy(true);
-  (accRow ? call('editAccount',accRow,name,kind,ded,accColor) : call('addAccount',name,kind,ded,accColor)).then(d=>{busy(false);set(d);go('today');toast(accRow?'Account updated':'Account added');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
+function curHint(){ const c=$('aCur').value; $('aRateRow').style.display=c==='SAR'?'none':'flex'; $('aRateLabel').textContent='1 '+c+' = ? SAR'; const a=accRow?(D.accounts||[]).find(x=>x.row===accRow):null; const known=(D.accounts||[]).find(x=>x.currency===c&&x.rate); $('aRate').value = (a&&a.currency===c&&a.rate)?a.rate:(known?known.rate:''); if(c!=='SAR') $('aDed').classList.remove('on'); }
+function saveAcc(){ const name=$('aName').value.trim(); if(!name) return toast('Name is required'); const kind=$('aKind').value; const cur=$('aCur').value; const rate=num($('aRate').value); if(cur!=='SAR' && !(rate>0)) return toast('Enter the exchange rate to SAR'); const ded = cur==='SAR' && kind==='spend' && $('aDed').classList.contains('on'); busy(true);
+  (cur!=='SAR' ? call('setSetting','fx:'+cur,rate) : Promise.resolve()).then(()=> accRow ? call('editAccount',accRow,name,kind,ded,accColor,cur) : call('addAccount',name,kind,ded,accColor,cur)).then(d=>{busy(false);set(d);go('today');toast(accRow?'Account updated':'Account added');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }
 function deleteAcc(){ const a=(D.accounts||[]).find(x=>x.row===accRow); if(a && Math.abs(a.balance)>0.005 && !armed['aDelete']) toast('Balance '+SAR(a.balance)+' will leave the totals — tap again to confirm');
   arm('aDelete','Delete account',()=>{ busy(true); call('deleteAccount',accRow).then(d=>{busy(false);set(d);go('today');toast('Account removed');}).catch(e=>{busy(false);toast('Error: '+e.message);}); }); }
 // Optimistic: apply the tick on screen right away, then let the server's answer replace it.
@@ -635,7 +638,7 @@ function editPaidAmount(item){ openPaySheet(item); }
 let psItem=null, psAcct=null;
 function openPaySheet(item){
   const it=D.thisMonth.find(x=>x.item===item); if(!it) return; psItem=item;
-  const spend=(D.accounts||[]).filter(a=>a.kind==='spend');
+  const spend=(D.accounts||[]).filter(a=>a.kind==='spend' && (a.currency||'SAR')==='SAR');
   psAcct = it.paid && it.acct ? it.acct : D.deductRow;
   $('psTitle').textContent = (it.paid?'Change ':'Mark as paid — ')+item;
   $('psSub').textContent = it.paid ? 'already ticked'+(it.deducted>0?' · '+SAR(it.deducted)+' was taken out':' · nothing was deducted') : 'planned '+SAR(it.due);
