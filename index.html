@@ -296,7 +296,7 @@
 <div class="zoomov" id="zoomov"><div class="zh"><span id="zTitle">Pinch to zoom · drag to pan</span><span><button class="link" onclick="zoomReset()" style="margin-right:18px">Reset</button><button class="link" onclick="closeZoom()">Done</button></span></div><div class="zc"><canvas id="cZoom"></canvas></div></div>
 
 <script>
-const APP_VERSION = '64';
+const APP_VERSION = '65';
 // reload the page itself when a newer version has been published (home-screen apps cache the old one)
 (function(){ try{ fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'}).then(r=>r.text()).then(t=>{ const m=t.match(/APP_VERSION = '(\d+)'/); if(m && m[1]!==APP_VERSION) location.reload(); }).catch(()=>{}); }catch(e){} })();
 let D = null, charts = {}, chartCfg = {}, zoomChart = null, editRow = null, confirmEarly = false;
@@ -496,13 +496,15 @@ function debtsSeries(){ const f=D.forecast||[]; const ci=f.findIndex(x=>x.key===
   return out; }
 function drawForecast(){ const f=D.forecast; const ci=f.findIndex(x=>x.key===D.cycle.key); const nowPt=f.map((x,i)=>i===ci?D.savings:null); const avail=availSeries();
   const sarNow=(D.accounts||[]).filter(a=>(a.currency||'SAR')==='SAR').reduce((s,a)=>s+a.balance,0); const other=(D.total||0)-sarNow; const debts=debtsSeries();
-  const nwEos=f.map((x,i)=> avail[i]===null ? null : Math.round(avail[i]+other+(D.assetsTotal||0)-readyCash()-debts[i]+eosAt(cycleEnd(x,i,ci))));
+  const nw=f.map((x,i)=> avail[i]===null ? null : Math.round(avail[i]+other+(D.assetsTotal||0)-readyCash()-debts[i]));   // net worth: all accounts incl. CAD + assets − debts left
+  const nwEos=f.map((x,i)=> nw[i]===null ? null : Math.round(nw[i]+eosAt(cycleEnd(x,i,ci))));
   const leave=f.map((x,i)=> avail[i]===null ? null : Math.round(avail[i]+eosAt(cycleEnd(x,i,ci))-debts[i]));
   const yMax=Math.max(...f.map(x=>x.cumulative), D.savings, ...avail.filter(v=>v!==null), ...nwEos.filter(v=>v!==null));
   mk('cBalance',{type:'line',data:{labels:f.map(x=>x.label),datasets:[
     {label:'Plan (end of each cycle)',data:f.map(x=>x.cumulative),borderColor:'#007AFF',borderWidth:2,pointRadius:0,tension:.25,fill:{target:'origin',above:'rgba(0,122,255,.08)'},order:2},
     {label:'Net worth + EoS',data:nwEos,borderColor:'#FFCC00',backgroundColor:'#FFCC00',borderWidth:2,pointRadius:0,tension:.25,fill:false,order:1},
-    {label:'Available Money + EoS',data:leave,borderColor:'#FF9500',backgroundColor:'#FF9500',borderWidth:2,pointRadius:0,tension:.25,fill:false,order:1},
+    {label:'Net worth',data:nw,borderColor:'#AF52DE',backgroundColor:'#AF52DE',borderWidth:2,pointRadius:0,tension:.25,fill:false,order:1},
+    {label:'Available Money + EoS (excluding CAD)',data:leave,borderColor:'#FF9500',backgroundColor:'#FF9500',borderWidth:2,pointRadius:0,tension:.25,fill:false,order:1},
     {label:'Available SAR (accounts + Awaed, after each cycle’s dues)',data:avail,borderColor:'#FF3B30',backgroundColor:'#FF3B30',borderWidth:2,pointRadius:0,tension:.25,fill:false,order:1},
     {label:'Savings now',data:nowPt,borderColor:'#34C759',backgroundColor:'#34C759',pointRadius:6,pointHoverRadius:8,showLine:false,order:1},
     {label:'Now',data:f.map((x,i)=>i===ci?yMax:null),type:'bar',backgroundColor:'rgba(142,142,147,.18)',barPercentage:1,categoryPercentage:1,order:3}
